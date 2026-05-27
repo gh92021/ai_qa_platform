@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}失败分析{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">🔍 失败分析</h2>
+        <p class="text-sm text-gray-500 mt-1">输入测试失败日志，AI 自动分析根因并给出修复建议</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6">
+        <!-- 输入区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">失败信息</h3>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">关联用例/脚本ID（可选）</label>
+                <input type="text" id="relatedId" placeholder="用例或脚本ID"
+                       class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">错误日志 *</label>
+                <textarea id="errorLog" rows="12" required
+                          placeholder="粘贴错误日志，如：
+AssertionError: Expected status 200, got 500
+  File test_login.py:25 in test_login
+  response = requests.post(url, json=data)
+  assert response.status_code == 200
+
+或完整的堆栈信息..."
+                          class="w-full border rounded-lg px-3 py-2 text-sm font-mono"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">环境信息（可选）</label>
+                <input type="text" id="envInfo" placeholder="如：test-env, python3.10, Chrome 120"
+                       class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+
+            <div class="mb-4">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="autoCreateBug" checked
+                           class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                    <span class="text-sm font-medium text-gray-700">自动提交Bug</span>
+                </label>
+                <p class="text-xs text-gray-500 mt-1">如果AI分析结果建议创建缺陷，将自动创建Bug记录</p>
+            </div>
+
+            <button onclick="analyzeFailure()" id="analyzeBtn" class="btn-primary px-6 py-2.5 rounded-lg text-sm font-medium w-full">
+                🔍 分析失败原因
+            </button>
+        </div>
+
+        <!-- 结果区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">分析结果</h3>
+            <div id="analysisResult" class="text-sm text-gray-400">
+                等待分析...
+            </div>
+        </div>
+    </div>
+
+    <!-- 分析历史 -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="text-lg font-semibold mb-4">分析历史</h3>
+        <div id="historyList" class="space-y-2">
+            <p class="text-sm text-gray-400">暂无历史记录</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const analysisHistory = [];
+
+    async function analyzeFailure() {
+        const errorLog = document.getElementById('errorLog').value.trim();
+        if (!errorLog) {
+            showToast('请输入错误日志', 'error');
+            return;
+        }
+
+        const btn = document.getElementById('analyzeBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner"></span> 分析中...';
+
+        try {
+            const data = await apiPost('/tests/analyze-failure/', {
+                error_log: errorLog,
+                asset_id: document.getElementById('relatedId').value,
+                environment_info: document.getElementById('envInfo').value,
+                create_bug: document.getElementById('autoCreateBug').checked,
+            });
+
+            const analysis = data.analysis || {};
+            renderAnalysis(analysis);
+            addToHistory(analysis, errorLog);
+            showToast('分析完成');
+        } catch (e) {
+            showToast('分析失败: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '🔍 分析失败原因';
+        }
+    }
+
+    function renderAnalysis(analysis) {
+        const categoryMap = {
+            'env_issue': '🌐 环境问题',
+            'data_issue': '📊 数据问题',
+            'script_issue': '📝 脚本问题',
+            'code_bug': '🐛 代码缺陷',
+        };
+
+        const category = categoryMap[analysis.category] || analysis.category || '未知';
+        const confidencePercent = Math.round((analysis.confidence || 0) * 100);
+
+        // 处理suggested_fix对象，转换为可读格式
+        function formatSuggestedFix(fix) {
+            if (!fix) return '无';
+            if (typeof fix === 'string') return fix;
+            if (typeof fix === 'object') {
+                // 如果是对象，转换为格式化的列表
+                let html = '';
+                for (const [key, value] of Object.entries(fix)) {
+                    html += `<div class="flex items-start mb-2">
+                        <span class="font-medium text-green-800">${escapeHtml(String(key))}:</span>
+                        <span class="text-green-700 ml-2">${escapeHtml(String(value))}</span>
+                    </div>`;
+                }
+                return html || '无';
+            }
+            return '无';
+        }
+
+        const resultDiv = document.getElementById('analysisResult');
+        resultDiv.innerHTML = `
+            <div class="space-y-4">
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <span class="font-medium">错误分类</span>
+                    <span class="badge badge-active text-sm">${category}</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <span class="font-medium">置信度</span>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-32 bg-gray-200 rounded-full h-2">
+                            <div class="bg-indigo-600 h-2 rounded-full" style="width: ${confidencePercent}%"></div>
+                        </div>
+                        <span class="text-sm">${confidencePercent}%</span>
+                    </div>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <span class="font-medium block mb-1">根因分析</span>
+                    <p class="text-sm text-gray-600">${escapeHtml(analysis.root_cause || '无')}</p>
+                </div>
+                <div class="p-3 bg-green-50 rounded-lg">
+                    <span class="font-medium block mb-1 text-green-800">💡 修复建议</span>
+                    <div class="text-sm text-green-700">${formatSuggestedFix(analysis.suggested_fix)}</div>
+                </div>
+                ${!analysis.created_bug ? `
+                <div class="p-3 bg-red-50 rounded-lg">
+                    <span class="font-medium block mb-1 text-red-800">⚠️ 建议创建缺陷</span>
+                    <button onclick="createBugFromAnalysis('${escapeHtml(JSON.stringify(analysis.bug_info || {}))}')"
+                            class="btn-danger px-3 py-1 rounded text-xs mt-1">手动创建Bug</button>
+                </div>` : ''}
+                ${analysis.created_bug ? `
+                <div class="p-3 bg-green-50 rounded-lg">
+                    <span class="text-sm text-green-700">✅ 已自动创建缺陷: ${escapeHtml(analysis.created_bug.title)}</span>
+                </div>` : ''}
+            </div>
+        `;
+    }
+
+    function addToHistory(analysis, errorLog) {
+        analysisHistory.unshift({
+            time: new Date().toISOString(),
+            errorPreview: errorLog.substring(0, 100),
+            category: analysis.category,
+            confidence: analysis.confidence,
+        });
+
+        const historyDiv = document.getElementById('historyList');
+        historyDiv.innerHTML = analysisHistory.map((h, i) => `
+            <div class="flex items-center justify-between p-2 bg-gray-50 rounded text-sm">
+                <div class="flex-1">
+                    <span class="text-gray-600">${escapeHtml(h.errorPreview)}...</span>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <span class="badge badge-active">${h.category || '-'}</span>
+                    <span class="text-xs text-gray-400">${formatDateTime(h.time)}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function createBugFromAnalysis(bugInfoJson) {
+        try {
+            const bugInfo = JSON.parse(bugInfoJson);
+            showToast('跳转到缺陷创建页面...');
+            window.location.href = `/bugs/create/?title=${encodeURIComponent(bugInfo.title || '')}&severity=${encodeURIComponent(bugInfo.severity || 'major')}`;
+        } catch (e) {
+            showToast('创建Bug失败', 'error');
+        }
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}

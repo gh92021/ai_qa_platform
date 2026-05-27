@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}资产详情{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">📋 资产详情</h2>
+        <p class="text-sm text-gray-500 mt-1">查看测试资产的详细信息</p>
+    </div>
+
+    <!-- 资产详情加载中 -->
+    <div id="assetDetailLoading" class="bg-white rounded-xl shadow-sm p-6 text-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+        <p class="text-gray-500">正在加载资产详情...</p>
+    </div>
+
+    <!-- 资产详情容器 -->
+    <div id="assetDetailContainer" class="hidden">
+        <!-- 基础信息卡片 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="md:col-span-2">
+                    <h3 id="assetTitle" class="text-xl font-bold text-gray-800"></h3>
+                    <div class="mt-2 flex items-center space-x-4 text-sm text-gray-500">
+                        <span id="assetType"></span>
+                        <span id="assetModule"></span>
+                        <span id="assetStatus"></span>
+                    </div>
+                    <div class="mt-4 flex items-center space-x-2">
+                        <span id="assetTags" class="hidden"></span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-gray-500">版本</div>
+                    <div id="assetVersion" class="text-lg font-medium"></div>
+                    <div class="text-sm text-gray-500 mt-1">更新时间</div>
+                    <div id="assetUpdatedAt" class="text-sm"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 描述 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h4 class="font-medium text-gray-800 mb-2">描述</h4>
+            <div id="assetDescription" class="text-gray-600 whitespace-pre-line"></div>
+        </div>
+
+        <!-- 特定类型详情 -->
+        <div id="specificDetails" class="bg-white rounded-xl shadow-sm p-6 hidden">
+            <h4 class="font-medium text-gray-800 mb-4">详细信息</h4>
+            <div id="specificContent"></div>
+        </div>
+
+        <!-- 关联关系 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h4 class="font-medium text-gray-800 mb-4">关联关系</h4>
+            <div id="assetRelations" class="space-y-3">
+                <p class="text-gray-500 text-center py-4">暂无关联关系</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 错误信息 -->
+    <div id="assetDetailError" class="hidden bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+        <div class="text-red-600 font-medium mb-2">加载失败</div>
+        <div id="errorMessage" class="text-red-500"></div>
+        <button onclick="loadAssetDetail()" class="mt-4 btn-primary px-4 py-2 rounded-lg">重新加载</button>
+    </div>
+</div>
+
+<script>
+    const urlParams = new URLSearchParams(window.location.pathname.substring(window.location.pathname.lastIndexOf('/') + 1));
+    const assetId = window.location.pathname.split('/')[2]; // /assets/{asset_id}/
+
+    function loadAssetDetail() {
+        // 显示加载状态，隐藏错误和详情
+        document.getElementById('assetDetailLoading').classList.remove('hidden');
+        document.getElementById('assetDetailContainer').classList.add('hidden');
+        document.getElementById('assetDetailError').classList.add('hidden');
+
+        apiGet(`/assets/${assetId}/`)
+            .then(data => {
+                displayAssetDetail(data);
+                document.getElementById('assetDetailLoading').classList.add('hidden');
+                document.getElementById('assetDetailContainer').classList.remove('hidden');
+            })
+            .catch(error => {
+                document.getElementById('assetDetailLoading').classList.add('hidden');
+                document.getElementById('errorMessage').textContent = error.message;
+                document.getElementById('assetDetailError').classList.remove('hidden');
+            });
+    }
+
+    // 显示资产详情
+    function displayAssetDetail(data) {
+        // 基础信息
+        document.getElementById('assetTitle').textContent = data.title;
+        document.getElementById('assetType').innerHTML = `<span class="bg-indigo-100 text-indigo-700 px-2 py-1 rounded">${data.asset_type_display || data.asset_type}</span>`;
+        document.getElementById('assetModule').innerHTML = `<span class="bg-blue-100 text-blue-700 px-2 py-1 rounded">${data.module}</span>`;
+        document.getElementById('assetStatus').innerHTML = `<span class="bg-gray-100 text-gray-700 px-2 py-1 rounded">${getStatusText(data.status)}</span>`;
+        document.getElementById('assetVersion').textContent = `v${data.version}`;
+        document.getElementById('assetUpdatedAt').textContent = formatDateTime(data.updated_at);
+
+        // 标签
+        if (data.tags && data.tags.length > 0) {
+            const tagsElement = document.getElementById('assetTags');
+            tagsElement.classList.remove('hidden');
+            tagsElement.innerHTML = data.tags.map(tag => 
+                `<span class="inline-block bg-green-100 text-green-700 px-2 py-1 rounded mr-2 text-sm">${tag}</span>`
+            ).join('');
+        }
+
+        // 描述
+        document.getElementById('assetDescription').textContent = data.description || '暂无描述';
+
+        // 特定类型详情
+        displaySpecificDetails(data);
+
+        // 关联关系
+        loadAssetRelations(assetId);
+    }
+
+    // 获取状态文本
+    function getStatusText(status) {
+        const statusMap = {
+            'draft': '草稿',
+            'active': '生效中',
+            'deprecated': '已废弃',
+            'archived': '已归档',
+            'pending': '待评审',
+            'approved': '已通过',
+            'rejected': '已驳回',
+            'needs_revision': '需修改'
+        };
+        return statusMap[status] || status;
+    }
+
+    // 显示特定类型详情
+    function displaySpecificDetails(data) {
+        const container = document.getElementById('specificDetails');
+        const content = document.getElementById('specificContent');
+        
+        let html = '';
+
+        // 根据资产类型显示不同信息
+        switch (data.asset_type) {
+            case 'case':
+                html += `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-sm text-gray-500">优先级</div>
+                            <div>${data.priority || '-'}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">用例类型</div>
+                            <div>${data.case_type || '-'}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">前置条件</div>
+                            <div class="text-gray-600 whitespace-pre-line">${data.precondition || '-'}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">评审状态</div>
+                            <div>${getStatusText(data.review_status) || '-'}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">测试步骤</div>
+                        <div class="mt-2 space-y-2">
+                            ${(data.steps || []).map((step, idx) => `
+                                <div class="border-l-4 border-indigo-300 pl-4 py-1">
+                                    <div class="font-medium">步骤 ${idx + 1}</div>
+                                    <div class="text-gray-600">${step.action || step.description || '-'}</div>
+                                    ${step.data ? `<div class="text-sm text-gray-500">数据: ${step.data}</div>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">预期结果</div>
+                        <div class="text-gray-600 whitespace-pre-line">${data.expected || '-'}</div>
+                    </div>
+                `;
+                break;
+                
+            case 'script':
+                html += `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-sm text-gray-500">脚本类型</div>
+                            <div>${data.script_type || '-'}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">编程语言</div>
+                            <div>${data.language || '-'}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">脚本内容</div>
+                        <pre class="bg-gray-50 p-4 rounded text-sm overflow-x-auto">${data.content || '-'}</pre>
+                    </div>
+                `;
+                break;
+                
+            case 'bug':
+                html += `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <div class="text-sm text-gray-500">严重程度</div>
+                            <div>${data.severity || '-'}</div>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">状态</div>
+                            <div>${getStatusText(data.bug_status) || '-'}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">重现步骤</div>
+                        <div class="text-gray-600 whitespace-pre-line">${data.steps_to_reproduce || '-'}</div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">实际结果</div>
+                        <div class="text-gray-600 whitespace-pre-line">${data.actual_result || '-'}</div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <div class="text-sm text-gray-500">期望结果</div>
+                        <div class="text-gray-600 whitespace-pre-line">${data.expected_result || '-'}</div>
+                    </div>
+                `;
+                break;
+                
+            default:
+                // 对于其他类型，显示通用字段
+                html += `
+                    <div class="text-gray-500 text-center py-4">
+                        此类型资产的详细信息将在后续版本中提供
+                    </div>
+                `;
+        }
+
+        if (html) {
+            content.innerHTML = html;
+            container.classList.remove('hidden');
+        } else {
+            container.classList.add('hidden');
+        }
+    }
+
+    // 加载资产关联关系
+    function loadAssetRelations(assetId) {
+        apiGet(`/assets/${assetId}/relations/`)
+            .then(data => {
+                const container = document.getElementById('assetRelations');
+                
+                if (data.relations && data.relations.length > 0) {
+                    container.innerHTML = data.relations.map(rel => `
+                        <div class="border-l-4 ${rel.direction === 'source' ? 'border-blue-300' : 'border-green-300'} pl-4 py-2">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="font-medium text-gray-800">${rel.target.title}</span>
+                                    <span class="ml-2 text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">
+                                        ${getRelationText(rel.relation_type)}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-gray-500">${rel.target.asset_type_display || rel.target.asset_type}</div>
+                            </div>
+                            <div class="text-sm text-gray-600 mt-1">${rel.target.module}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    container.innerHTML = '<p class="text-gray-500 text-center py-4">暂无关联关系</p>';
+                }
+            })
+            .catch(error => {
+                console.error('加载关联关系失败:', error);
+                document.getElementById('assetRelations').innerHTML = '<p class="text-red-500 text-center py-4">加载关联关系失败</p>';
+            });
+    }
+
+    // 获取关系类型文本
+    function getRelationText(relationType) {
+        const relationMap = {
+            'covers': '覆盖',
+            'tested_by': '被测试',
+            'generated_from': '生成自',
+            'uses': '使用',
+            'related_to': '相关',
+            'blocks': '阻塞',
+            'duplicates': '重复',
+            'parent_of': '父级',
+            'child_of': '子级',
+            'references': '引用'
+        };
+        return relationMap[relationType] || relationType;
+    }
+
+    // 页面加载时自动加载资产详情
+    document.addEventListener('DOMContentLoaded', function() {
+        loadAssetDetail();
+    });
+</script>
+{% endblock %}

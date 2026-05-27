@@ -1,0 +1,350 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: workflow
+  name: bug_analyze
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/deepseek:0.0.15@725407927b04e236212083d20e92830d60fa944e42cd357ef6902c160414f6f1
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: llm
+      id: 1779614875694-source-1779615585394-target
+      source: '1779614875694'
+      sourceHandle: source
+      target: '1779615585394'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: llm
+      id: 1779615585394-source-1779619302013-target
+      source: '1779615585394'
+      sourceHandle: source
+      target: '1779619302013'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1779619302013--1779721518234-target
+      source: '1779619302013'
+      sourceHandle: source
+      target: '1779721518234'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+      id: 1779721518234--1779724818412-target
+      source: '1779721518234'
+      sourceHandle: source
+      target: '1779724818412'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - default: ''
+          hint: ''
+          label: bug_description
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: bug_description
+        - default: ''
+          hint: ''
+          label: context
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: context
+        - default: ''
+          hint: ''
+          label: module
+          options: []
+          placeholder: ''
+          required: false
+          type: text-input
+          variable: module
+      height: 161
+      id: '1779614875694'
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: e95ce5b5-1875-4a6c-a3d8-16f7e8166b89
+          role: system
+          text: 你是一个资深的缺陷分析专家。用户提供了一个概括性的bug描述，你需要将其解析为结构化的缺陷信息。
+        - id: 8cf63120-ed9f-4c49-987b-3a36f3b02dd1
+          role: user
+          text: "# 任务：\n分析用户输入，尽可能提取和推断以下信息。\n\n# bug描述：\n{{#1779614875694.bug_description#}}\n\
+            \n# 上下文信息（测试用例/脚本等，如果有）：\n{{#1779614875694.context#}}\n\n# 所属模块（如果有）：\n\
+            {{#1779614875694.module#}}\n\n# 分析要求：\n1. 提取关键信息：\n   - 用户做了什么操作\n   -\
+            \ 操作后发生了什么\n   - 用户期望发生什么\n   - 是否有错误提示或异常行为\n   - 涉及的数据和状态\n\n2. 推断缺失信息：\n\
+            \   - 如果用户只描述了现象，推断可能的操作步骤\n   - 如果用户只说了\"报错\"但没说具体错误，根据上下文推断\n   - 如果用户没提预期，根据业务常识推断正确的预期行为\n\
+            \n3. 分类判定：\n   - functional: 功能逻辑错误\n   - ui: 界面显示问题\n   - data: 数据处理/存储问题\n\
+            \   - performance: 性能问题（响应慢、卡顿）\n   - compatibility: 兼容性问题\n   - security:\
+            \ 安全问题\n\n# 输出JSON格式：\n{\n  \"parsed_title\": \"简洁的bug标题，格式：[模块] 操作-结果\"\
+            ,\n  \"steps\": [\n    {\"step\": 1, \"action\": \"具体的操作步骤1\"},\n    {\"\
+            step\": 2, \"action\": \"具体的操作步骤2\"}\n  ],\n  \"actual_result\": \"描述实际结果\"\
+            ,\n  \"expected_result\": \"描述预期结果\",\n  \"error_details\": {\n    \"\
+            error_message\": \"具体的错误信息（如有）\",\n    \"error_code\": \"错误码（如有）\"\n \
+            \ },\n  \"suggested_severity\": \"blocker/critical/major/minor/trivial\"\
+            ,\n  \"severity_reasoning\": \"评估理由\",\n  \"suggested_category\": \"functional/ui/data/performance/compatibility/security\"\
+            ,\n  \"confidence\": {\n    \"steps\": 0.8,\n    \"actual_result\": 0.9,\n\
+            \    \"expected_result\": 0.7,\n    \"severity\": 0.8,\n    \"category\"\
+            : 0.85\n  },\n}\n\n# 输出要求：\n- 只输出JSON，不要任何其他文字\n- 所有字段必须填写，未知的用空字符串或空数组"
+        selected: false
+        title: LLM
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779615585394'
+      position:
+        x: 382
+        y: 282
+      positionAbsolute:
+        x: 382
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 9e401472-1387-405f-8ea0-9192cf096a35
+          role: system
+          text: 你是一个资深的技术根因分析专家，负责深入分析bug的可能根因。
+        - id: 7b04aa9f-b7b4-468d-ba3b-661f89ef8e48
+          role: user
+          text: "# 解析的bug信息：\n{{#1779615585394.text#}}\n\n# 原始描述：{{#1779614875694.bug_description#}}\n\
+            # 上下文信息（如有）：{{#1779614875694.context#}}\n\n# 分析任务：\n1. 根因推断：\n   基于现象，从技术层面分析，推断可能的根本原因。\n\
+            2. 根因分类：\n   - 代码逻辑错误\n   - 数据问题（数据缺失、状态异常）\n   - 接口调用错误\n   - 配置问题\n\
+            \   - 依赖服务问题\n   - 权限问题\n   - 并发问题\n   - 前端渲染问题\n   - 其他\n3. 严重度最终评估：\n\
+            \   综合判断重新评估严重度\n4. 分析依据：\n   说明你做出上述推断的理由。\n\n# 输出JSON格式：\n{\n  \"root_cause_suggestion\"\
+            : \"详细的根因分析（100-200字）\",\n  \"root_cause_evidence\": [\"证据1\", \"证据2\"\
+            , \"证据3\"],\n  \"final_severity\": \"blocker/critical/major/minor/trivial\"\
+            ,\n  \"suggested_fix_direction\": \"建议的修复方向（如果可以从根因推断）\",\n  \"analysis_confidence\"\
+            : 0.8\n}"
+        selected: false
+        title: LLM 2
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779619302013'
+      position:
+        x: 684
+        y: 282
+      positionAbsolute:
+        x: 684
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "def main(arg1: str, arg2: str) -> dict:\n    import json\n    import\
+          \ re\n    \n    # 解析输入\n    if isinstance(arg1, str):\n        parsed =\
+          \ _parse_json(arg1)\n    else:\n        parsed = arg1\n    \n    if isinstance(arg2,\
+          \ str):\n        analysis = _parse_json(arg2)\n    else:\n        analysis\
+          \ = arg2\n\n    title = parsed.get(\"parsed_title\", \"\")\n    steps =\
+          \ parsed.get(\"steps\", [])\n    actual = parsed.get(\"actual_result\",\
+          \ \"\")\n    expected = parsed.get(\"expected_result\", \"\")\n    root_cause\
+          \ = analysis.get(\"root_cause_suggestion\", \"\")\n    \n    if not root_cause:\n\
+          \        error_details = parsed.get(\"error_details\", {})\n        if error_details.get(\"\
+          error_message\"):\n            root_cause = f\"错误信息: {error_details['error_message']}\"\
+          \n    \n    severity = analysis.get(\"final_severity\") or parsed.get(\"\
+          suggested_severity\")\n    valid = [\"blocker\", \"critical\", \"major\"\
+          , \"minor\", \"trivial\"]\n    severity = severity.lower().strip()\n   \
+          \ severity = severity if severity in valid else \"major\" \n\n    category\
+          \ = parsed.get(\"suggested_category\", \"functional\")\n\n    result = {\n\
+          \        \"title\": title,\n        \"root_cause_suggestion\": root_cause,\n\
+          \        \"severity\": severity,\n        \"reproduction_steps\": steps,\n\
+          \        \"actual\": actual,\n        \"expected\": expected,\n        \"\
+          category\": category,\n    }\n    \n    # 附加信息（可选，用于日志记录）\n    result[\"\
+          _metadata\"] = {\n        \"analysis_confidence\": analysis.get(\"analysis_confidence\"\
+          , 0),\n        \"root_cause_evidence\": analysis.get(\"root_cause_evidence\"\
+          , []),\n        \"suggested_fix_direction\": analysis.get(\"suggested_fix_direction\"\
+          , []),\n        \"parsed_confidence\": parsed.get(\"confidence\", {}),\n\
+          \    }\n    return {\n        \"result\": result\n    }\n\ndef _parse_json(text):\n\
+          \    try:\n        return json.loads(text)\n    except json.JSONDecodeError:\n\
+          \        # 尝试提取代码块中的JSON\n        match = re.search(r'```(?:json)?\\s*\\\
+          n?(.*?)\\n?```', text, re.DOTALL)\n        if match:\n            try:\n\
+          \                return json.loads(match.group(1))\n            except:\n\
+          \                pass\n        # 尝试提取花括号内容\n        match = re.search(r'\\\
+          {.*\\}', text, re.DOTALL)\n        if match:\n            try:\n       \
+          \         return json.loads(match.group())\n            except:\n      \
+          \          pass\n        return {}"
+        code_language: python3
+        outputs:
+          result:
+            children: null
+            type: object
+        selected: true
+        title: 代码执行
+        type: code
+        variables:
+        - value_selector:
+          - '1779615585394'
+          - text
+          value_type: string
+          variable: arg1
+        - value_selector:
+          - '1779619302013'
+          - text
+          value_type: string
+          variable: arg2
+      height: 52
+      id: '1779721518234'
+      position:
+        x: 986
+        y: 282
+      positionAbsolute:
+        x: 986
+        y: 282
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        outputs:
+        - value_selector:
+          - '1779721518234'
+          - result
+          value_type: object
+          variable: result
+        selected: false
+        title: 输出
+        type: end
+      height: 88
+      id: '1779724818412'
+      position:
+        x: 1288
+        y: 282
+      positionAbsolute:
+        x: 1288
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -115
+      y: -212
+      zoom: 1
+  rag_pipeline_variables: []

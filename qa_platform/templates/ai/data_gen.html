@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}AI 数据构造{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">📊 AI 数据构造</h2>
+        <p class="text-sm text-gray-500 mt-1">用自然语言描述数据需求，AI 自动生成测试数据</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6">
+        <!-- 输入区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">数据需求</h3>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">数据需求描述 *</label>
+                <textarea id="dataRequirement" rows="6" required
+                          class="w-full border rounded-lg px-3 py-2 text-sm"
+                          placeholder="用自然语言描述你需要的数据，如：
+10条用户数据，包含用户名、手机号、邮箱、年龄(18-60)、注册时间(最近30天内)，其中5条VIP用户"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Schema 约束（JSON格式）</label>
+                <textarea id="dataSchema" rows="4" required
+                          class="w-full border rounded-lg px-3 py-2 text-sm font-mono"
+                          placeholder='{"username": "string", "age": "integer", "vip": "boolean"}'></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">生成条数</label>
+                    <input type="number" id="genCount" value="10" min="1" max="1000"
+                           class="w-full border rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">输出格式</label>
+                    <select id="genFormat" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="json">JSON</option>
+                        <option value="yaml">YAML</option>
+                        <option value="csv">CSV</option>
+                        <option value="sql">SQL INSERT</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">保存为模板</label>
+                <div class="flex items-center space-x-4">
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="checkbox" id="saveAsTemplate">
+                        <span>保存为可复用模板</span>
+                    </label>
+                    <input type="text" id="templateName" placeholder="模板名称"
+                           class="border rounded-lg px-3 py-2 text-sm w-48" disabled>
+                </div>
+            </div>
+
+            <button onclick="generateData()" id="genBtn" class="btn-primary px-6 py-2.5 rounded-lg text-sm font-medium w-full">
+                🚀 生成数据
+            </button>
+        </div>
+
+        <!-- 快捷模板 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">快捷数据模板</h3>
+            <div class="space-y-2">
+                <button onclick="useQuickTemplate('user')" class="w-full text-left border rounded-lg p-3 hover:bg-gray-50">
+                    <div class="font-medium text-sm">👤 用户数据</div>
+                    <p class="text-xs text-gray-500">用户名、手机号、邮箱、年龄、地址</p>
+                </button>
+                <button onclick="useQuickTemplate('order')" class="w-full text-left border rounded-lg p-3 hover:bg-gray-50">
+                    <div class="font-medium text-sm">🛒 订单数据</div>
+                    <p class="text-xs text-gray-500">订单号、用户ID、商品列表、金额、状态</p>
+                </button>
+                <button onclick="useQuickTemplate('product')" class="w-full text-left border rounded-lg p-3 hover:bg-gray-50">
+                    <div class="font-medium text-sm">📦 商品数据</div>
+                    <p class="text-xs text-gray-500">商品名、价格、库存、分类、图片URL</p>
+                </button>
+                <button onclick="useQuickTemplate('payment')" class="w-full text-left border rounded-lg p-3 hover:bg-gray-50">
+                    <div class="font-medium text-sm">💳 支付记录</div>
+                    <p class="text-xs text-gray-500">支付ID、金额、支付方式、时间、状态</p>
+                </button>
+                <button onclick="useQuickTemplate('login')" class="w-full text-left border rounded-lg p-3 hover:bg-gray-50">
+                    <div class="font-medium text-sm">🔐 登录日志</div>
+                    <p class="text-xs text-gray-500">用户ID、IP、登录时间、设备信息、结果</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成结果 -->
+    <div id="resultSection" class="bg-white rounded-xl shadow-sm p-6 hidden">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">生成结果</h3>
+            <div class="flex space-x-2">
+                <button onclick="copyData()" class="btn-secondary px-3 py-1.5 rounded text-xs">📋 复制</button>
+                <button onclick="downloadData()" class="btn-secondary px-3 py-1.5 rounded text-xs">📥 下载</button>
+            </div>
+        </div>
+        <pre id="dataResult" class="bg-gray-800 text-green-400 p-4 rounded-lg text-xs overflow-x-auto max-h-96"></pre>
+    </div>
+</div>
+
+<script>
+    let lastGeneratedData = null;
+
+    const quickTemplates = {
+        user: { requirement: '生成20条用户数据，包含用户名、手机号(11位)、邮箱、年龄(18-65)、收货地址，其中5条VIP用户', schema: '' },
+        order: { requirement: '生成15条订单数据，包含订单号(ORD开头)、用户ID、商品名称、数量(1-5)、总金额(10-5000)、订单状态(pending/paid/shipped/delivered)、创建时间(最近7天)', schema: '' },
+        product: { requirement: '生成10条商品数据，包含商品名称、价格(9.9-999)、库存(0-1000)、分类(电子产品/服装/食品)、图片URL', schema: '' },
+        payment: { requirement: '生成10条支付记录，包含支付ID、订单ID、支付金额、支付方式(微信/支付宝/银行卡)、支付时间、状态(success/failed/refund)', schema: '' },
+        login: { requirement: '生成15条登录日志，包含用户ID、登录IP、登录时间(最近24小时)、设备类型(iOS/Android/Web)、登录结果(success/failed)', schema: '' },
+    };
+
+    function useQuickTemplate(type) {
+        const tpl = quickTemplates[type];
+        if (tpl) {
+            document.getElementById('dataRequirement').value = tpl.requirement;
+        }
+    }
+
+    async function generateData() {
+        const requirement = document.getElementById('dataRequirement').value.trim();
+        if (!requirement) {
+            showToast('请输入数据需求描述', 'error');
+            return;
+        }
+
+        const btn = document.getElementById('genBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner"></span> 生成中...';
+
+        try {
+            const data = await apiPost('/data/generate/', {
+                mode: 'ai',
+                data_requirement: requirement,
+                schema: document.getElementById('dataSchema').value,
+                count: parseInt(document.getElementById('genCount').value) || 10,
+                data_format: document.getElementById('genFormat').value,
+                save_as_template: document.getElementById('saveAsTemplate').checked,
+                title: document.getElementById('templateName').value,
+            });
+
+            lastGeneratedData = data.data;
+            const formatted = JSON.stringify(lastGeneratedData, null, 2);
+            
+            document.getElementById('dataResult').textContent = formatted;
+            document.getElementById('resultSection').classList.remove('hidden');
+            showToast(`数据生成成功`);
+        } catch (e) {
+            showToast('生成失败: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '🚀 生成数据';
+        }
+    }
+
+    function formatData(data, format) {
+        if (!data) return '';
+
+        switch (format) {
+            case 'json':
+                return JSON.stringify(data, null, 2);
+            case 'csv':
+                if (Array.isArray(data) && data.length > 0) {
+                    const headers = Object.keys(data[0]);
+                    const rows = data.map(d => headers.map(h => d[h]).join(','));
+                    return [headers.join(','), ...rows].join('\n');
+                }
+                return JSON.stringify(data);
+            case 'sql':
+                if (Array.isArray(data) && data.length > 0) {
+                    const tableName = 'test_data';
+                    const headers = Object.keys(data[0]);
+                    return data.map(d => {
+                        const vals = headers.map(h => typeof d[h] === 'string' ? `'${d[h]}'` : d[h]);
+                        return `INSERT INTO ${tableName} (${headers.join(', ')}) VALUES (${vals.join(', ')});`;
+                    }).join('\n');
+                }
+                return JSON.stringify(data);
+            default:
+                return JSON.stringify(data, null, 2);
+        }
+    }
+
+    function copyData() {
+        if (!lastGeneratedData) return;
+        const text = document.getElementById('dataResult').textContent;
+        navigator.clipboard.writeText(text)
+            .then(() => showToast('已复制到剪贴板'))
+            .catch(() => showToast('复制失败', 'error'));
+    }
+
+    function downloadData() {
+        if (!lastGeneratedData) return;
+        const format = document.getElementById('genFormat').value;
+        const text = document.getElementById('dataResult').textContent;
+        const extMap = { json: 'json', csv: 'csv', sql: 'sql' };
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `test_data_${new Date().toISOString().slice(0,10)}.${extMap[format] || 'json'}`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    // 监听保存模板复选框
+    document.getElementById('saveAsTemplate').addEventListener('change', function() {
+        document.getElementById('templateName').disabled = !this.checked;
+    });
+</script>
+{% endblock %}

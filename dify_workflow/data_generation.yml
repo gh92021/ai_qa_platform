@@ -1,0 +1,342 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: workflow
+  name: data_generation
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/deepseek:0.0.15@725407927b04e236212083d20e92830d60fa944e42cd357ef6902c160414f6f1
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: llm
+      id: 1779554400562-source-1779554770319-target
+      source: '1779554400562'
+      sourceHandle: source
+      target: '1779554770319'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: llm
+      id: 1779554770319--1779555322841-target
+      source: '1779554770319'
+      sourceHandle: source
+      target: '1779555322841'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: llm
+      id: 1779555322841-source-1779557473890-target
+      source: '1779555322841'
+      sourceHandle: source
+      target: '1779557473890'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: end
+      id: 1779557473890-source-1779559424266-target
+      source: '1779557473890'
+      sourceHandle: source
+      target: '1779559424266'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - default: ''
+          hint: ''
+          label: data_requirement
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: data_desc
+        - default: ''
+          hint: ''
+          label: schema
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: schema
+        - default: ''
+          hint: ''
+          label: data_format
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: data_format
+        - default: ''
+          hint: ''
+          label: count
+          options: []
+          placeholder: ''
+          required: true
+          type: number
+          variable: count
+      height: 187
+      id: '1779554400562'
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.4
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 8cf56c43-aa5f-4f80-88f3-7a82ecaf296f
+          role: system
+          text: 你是一个资深的测试数据需求分析专家，负责从自然语言需求中提取结构化的数据实体和字段定义。
+        - id: 38b99f6f-ba58-4098-8493-b243db52692f
+          role: user
+          text: "# 数据需求描述：\n{{#1779554400562.data_desc#}}\n\n# Schema定义（如有）：\n{{#1779554400562.schema#}}\n\
+            \n# 解析要求：\n1. 识别所有数据实体：\n   - 实体名称\n   - 实体用途说明\n\n2. 识别每个实体的字段：\n   -\
+            \ 字段名\n   - 字段类型\n   - 是否必填\n   - 是否唯一\n   - 约束条件（长度范围、取值范围、格式要求、正则表达式）\n\
+            \n3. 识别实体间关系：\n   - 一对多、多对多\n   - 外键依赖\n   - 数据生成顺序\n\n4. 识别业务规则：\n  \
+            \ - 字段间的联动规则（如：VIP用户才有折扣率字段）\n   - 状态机规则（如：订单状态只能从待支付→已支付→已完成）\n   - 组合约束（如：开始时间必须早于结束时间）\n\
+            \n5. 识别特殊数据需求：\n   - 需要边界值/异常值的字段\n   - 需要脱敏处理的字段\n\n# 输出JSON：\n{\n  \"\
+            entities\": [\n    {\n      \"name\": \"user\",\n   \"description\": \"\
+            系统用户信息\",\n      \"fields\": [\n        {\n          \"name\": \"username\"\
+            ,\n          \"type\": \"string\",\n          \"required\": true,\n  \
+            \        \"unique\": true,\n          \"constraints\": [\"长度6-50\", \"\
+            邮箱格式\"],\n          \"generation_rule\": \"随机生成符合格式的邮箱\"\n        }\n\
+            \      ],\n      \"relationships\": []\n    }\n  ],\n  \"dependencies\"\
+            : [\"需要先创建用户才能创建订单\"],\n  \"business_rules\": [\"订单金额必须大于0\"],\n  \"special_cases\"\
+            : [\"空值测试\", \"超长字符串\", \"特殊字符\"]\n}\n\n***注意：***\n用户定义的schema优先级最高，如果你识别出的字段与其冲突或有字段未识别出，则以用户提供的字段为准！"
+        selected: false
+        title: LLM
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779554770319'
+      position:
+        x: 382
+        y: 282
+      positionAbsolute:
+        x: 382
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.4
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: de7879d1-604c-4f66-9ff8-e8b7c7b47dc1
+          role: system
+          text: 你是一个资深的测试数据约束分析专家。
+        - id: 2f45faa1-f4da-4f13-9b35-25a30326d0ae
+          role: user
+          text: "# 解析出的数据Schema：\n{{#1779554770319.text#}}\n\n# 输出格式：\n{{#1779554400562.data_format#}}\n\
+            \n# 任务：\n分析每个实体的数据生成约束和策略\n\n1. 字段间依赖分析：\n   - 哪些字段的值依赖于其他字段\n   - 哪些字段需要联合唯一\n\
+            \   - 哪些字段有时序约束\n\n2. 数据分布策略：\n   - 枚举值的分布比例\n   - 数值范围的分段策略\n   - 正常值/边界值/异常值的比例分配\n\
+            \n3. 关联数据处理：\n   - 外键如何关联\n   - 关联数据的数量约束\n\n4. 格式化规则：\n   - 针对输出格式（json/csv/sql/yaml）的特殊处理\n\
+            \   - 日期时间等格式规范\n\n5. 数据分类规划：\n   - 正常数据：符合所有业务规则\n   - 边界数据：测试极限值\n \
+            \  - 异常数据：测试容错能力\n   - 特殊数据：特定业务场景\n\n# 输出JSON格式：\n{\n  \"generation_plan\"\
+            : {\n    \"categories\": {\n      \"normal\": {\"percentage\": 0.8},\n\
+            \      \"boundary\": {\"percentage\": 0.1},\n      \"abnormal\": {\"percentage\"\
+            : 0.1}\n    }\n  },\n  \"field_dependencies\": [],\n  \"distribution_rules\"\
+            : {},\n  \"formatting_rules\": {},\n  \"constraints\": {},\n  \"boundary_test_plan\"\
+            :{},\n  \"abnormal_test_plan\":{}\n  \"special_scenarios\": []\n}"
+        selected: false
+        title: LLM 2
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779555322841'
+      position:
+        x: 684
+        y: 282
+      positionAbsolute:
+        x: 684
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            max_tokens: 5096
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 06b8c40b-0ae0-469d-81d4-b3713805fd97
+          role: system
+          text: 你是一个测试数据生成引擎。请严格按照Schema和约束生成真实、多样化的测试数据。
+        - id: 66e60f34-2097-45fe-a861-272e7b511e23
+          role: user
+          text: "# 解析的数据Schema：\n{{#1779554770319.text#}}\n\n# 约束分析：\n{{#1779555322841.text#}}\n\
+            \n# 生成数量：{{#1779554400562.count#}}\n# 输出格式：{{#1779554400562.data_format#}}\n\
+            \n# 生成规则：\n1. 按照顺序生成实体数据\n2. 先创建被依赖的实体\n3. 边界数据和异常数据要按照 boundary_test_plan\
+            \ 和 abnormal_test_plan 生成\n4. 确保外键引用的值在已生成的数据中存在\n5. 确保唯一字段的值在整个数据集中不重复\n\
+            6. 字段值要多样化，避免所有记录使用相同值\n\n# 输出JSON格式：\n{\n  \"data\": {\n    \"user\"\
+            : [\n      {\n        \"name\": \"zhangwei_88\",\n        \"email\": \"\
+            zhangwei88@gmail.com\",\n        \"phone\": \"13812345678\",\n      },\n\
+            \      {\n        \"name\": \"abc\",\n        \"email\": \"test_boundary@test.com\"\
+            ,\n        \"phone\": null,\n      }\n    ],\n    \"order\": [\n     \
+            \ {\n        \"user_id\": 10001,\n        \"order_no\": \"ORD20240315001\"\
+            ,\n        \"total_amount\": 299.00,\n      }\n    ]\n// ... 更多\n  },\n\
+            \  \"sql_output\": \"INSERT INTO user (...) VALUES (...);\",  // 当format=sql时\n\
+            \  \"csv_output\": \"id,username,email\\n10001,zhangwei_88,...\",  //\
+            \ 当format=csv时\n\"yaml_output\":\"......\",  // 当format=yaml时\n}"
+        selected: false
+        title: LLM 3
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779557473890'
+      position:
+        x: 986
+        y: 282
+      positionAbsolute:
+        x: 986
+        y: 282
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        outputs:
+        - value_selector:
+          - '1779557473890'
+          - text
+          value_type: string
+          variable: text
+        selected: true
+        title: 输出
+        type: end
+      height: 88
+      id: '1779559424266'
+      position:
+        x: 1288
+        y: 282
+      positionAbsolute:
+        x: 1288
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -367
+      y: -36
+      zoom: 1
+  rag_pipeline_variables: []

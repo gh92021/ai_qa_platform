@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}AI 脚本生成{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">🔧 AI 脚本生成</h2>
+        <p class="text-sm text-gray-500 mt-1">基于测试用例或接口文档，AI 自动生成自动化测试脚本</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6">
+        <!-- 输入区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">生成配置</h3>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">生成方式</label>
+                <div class="flex space-x-4">
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="radio" name="genMode" value="case" checked onchange="toggleGenMode()">
+                        <span>从用例生成</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="radio" name="genMode" value="api" onchange="toggleGenMode()">
+                        <span>从接口文档生成</span>
+                    </label>
+                </div>
+            </div>
+
+            <div id="caseInputSection">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">选择用例</label>
+                    <select id="genCaseId" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="">-- 选择测试用例 --</option>
+                    </select>
+                </div>
+                <div class="mb-4">
+                    <button onclick="searchCases()" class="btn-secondary px-3 py-1.5 rounded text-xs">
+                        🔍 搜索用例
+                    </button>
+                    <input type="text" id="caseSearchKeyword" placeholder="用例关键词"
+                           class="border rounded-lg px-3 py-2 text-sm ml-2 w-48">
+                </div>
+            </div>
+
+            <div id="apiInputSection" class="hidden">
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">接口文档</label>
+                    <textarea id="apiDoc" rows="8"
+                              class="w-full border rounded-lg px-3 py-2 text-sm"
+                              placeholder="粘贴 OpenAPI/YApi 格式的接口定义，或描述接口信息..."></textarea>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">脚本类型</label>
+                    <select id="genScriptType" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="api">接口自动化</option>
+                        <option value="ui">UI自动化</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">语言</label>
+                    <select id="genLanguage" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="python">Python</option>
+                        <option value="java">Java</option>
+                        <option value="javascript">JavaScript</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">框架</label>
+                    <select id="genFramework" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="pytest">Pytest</option>
+                        <option value="unittest">Unittest</option>
+                        <option value="testng">TestNG</option>
+                        <option value="playwright">Playwright</option>
+                    </select>
+                </div>
+            </div>
+
+            <button onclick="generateScript()" id="genBtn" class="btn-primary px-6 py-2.5 rounded-lg text-sm font-medium w-full">
+                🚀 生成脚本
+            </button>
+        </div>
+
+        <!-- 结果区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">生成结果</h3>
+                <div class="flex space-x-2">
+                    <button onclick="copyScript()" class="btn-secondary px-3 py-1.5 rounded text-xs">📋 复制</button>
+                    <button onclick="saveScript()" class="btn-primary px-3 py-1.5 rounded text-xs">💾 保存</button>
+                </div>
+            </div>
+            <div id="scriptResult" class="text-sm text-gray-400">
+                等待生成...
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成历史 -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="text-lg font-semibold mb-4">生成历史</h3>
+        <div id="historyList" class="space-y-2 text-sm text-gray-400">
+            暂无记录
+        </div>
+    </div>
+</div>
+
+<script>
+    let generatedScriptContent = '';
+    const genHistory = [];
+
+    function toggleGenMode() {
+        const mode = document.querySelector('input[name="genMode"]:checked').value;
+        document.getElementById('caseInputSection').classList.toggle('hidden', mode !== 'case');
+        document.getElementById('apiInputSection').classList.toggle('hidden', mode !== 'api');
+    }
+
+    async function searchCases() {
+        const keyword = document.getElementById('caseSearchKeyword').value.trim();
+        if (!keyword) {
+            showToast('请输入搜索关键词', 'error');
+            return;
+        }
+        try {
+            const data = await apiGet('/cases/search/', { q: keyword, n: 10 });
+            const select = document.getElementById('genCaseId');
+            select.innerHTML = '<option value="">-- 选择测试用例 --</option>' +
+                (data.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.title)} (${escapeHtml(c.module)})</option>`).join('');
+            showToast(`找到 ${data.total} 条用例`);
+        } catch (e) {
+            showToast('搜索失败: ' + e.message, 'error');
+        }
+    }
+
+    async function generateScript() {
+        const mode = document.querySelector('input[name="genMode"]:checked').value;
+        const btn = document.getElementById('genBtn');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner"></span> 生成中...';
+
+        try {
+            let result;
+            if (mode === 'case') {
+                const caseId = document.getElementById('genCaseId').value;
+                if (!caseId) { showToast('请选择用例', 'error'); return; }
+                result = await apiPost('/scripts/create/', {
+                    mode: 'ai',
+                    case_id: caseId,
+                    script_type: document.getElementById('genScriptType').value,
+                    language: document.getElementById('genLanguage').value,
+                    framework: document.getElementById('genFramework').value,
+                });
+            } else {
+                result = await apiPost('/scripts/create/', {
+                    mode: 'ai',
+                    api_doc: document.getElementById('apiDoc').value,
+                    script_type: document.getElementById('genScriptType').value,
+                    language: document.getElementById('genLanguage').value,
+                    framework: document.getElementById('genFramework').value,
+                });
+            }
+
+            const script = result.script || {};
+            generatedScriptContent = script.script_content || '';
+
+            document.getElementById('scriptResult').innerHTML = `
+                <div class="mb-2 flex items-center space-x-2">
+                    <span class="badge badge-active">${script.language || '-'}</span>
+                    <span class="badge badge-active">${script.framework || '-'}</span>
+                    <span class="text-xs text-gray-400">${script.title || ''}</span>
+                </div>
+                <pre class="bg-gray-800 text-green-400 p-4 rounded-lg text-xs overflow-x-auto max-h-96">${escapeHtml(generatedScriptContent)}</pre>
+            `;
+
+            genHistory.unshift({
+                title: script.title || '脚本',
+                time: new Date().toISOString(),
+                language: script.language,
+                framework: script.framework,
+            });
+            renderHistory();
+            showToast('脚本生成成功');
+        } catch (e) {
+            showToast('生成失败: ' + e.message, 'error');
+            document.getElementById('scriptResult').innerHTML =
+                `<p class="text-red-400">生成失败: ${escapeHtml(e.message)}</p>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '🚀 生成脚本';
+        }
+    }
+
+    function copyScript() {
+        if (!generatedScriptContent) return;
+        navigator.clipboard.writeText(generatedScriptContent)
+            .then(() => showToast('已复制到剪贴板'))
+            .catch(() => showToast('复制失败', 'error'));
+    }
+
+    function saveScript() {
+        if (!generatedScriptContent) {
+            showToast('没有可保存的脚本', 'error');
+            return;
+        }
+        window.location.href = '/scripts/';
+        showToast('脚本已保存，跳转到脚本列表');
+    }
+
+    function renderHistory() {
+        const div = document.getElementById('historyList');
+        div.innerHTML = genHistory.slice(0, 10).map(h => `
+            <div class="flex items-center justify-between p-2 bg-gray-50 rounded text-sm">
+                <span>${escapeHtml(h.title)}</span>
+                <div class="flex space-x-2">
+                    <span class="badge badge-active">${h.language}</span>
+                    <span class="text-xs text-gray-400">${formatDateTime(h.time)}</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    // 初始加载用例列表
+    (async () => {
+        try {
+            const data = await apiGet('/cases/', { page_size: 50 });
+            const select = document.getElementById('genCaseId');
+            select.innerHTML = '<option value="">-- 选择测试用例 --</option>' +
+                (data.results || []).map(c => `<option value="${c.id}">${escapeHtml(c.title)}</option>`).join('');
+        } catch (e) {}
+    })();
+</script>
+{% endblock %}

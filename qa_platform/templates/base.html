@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI 测试工具平台{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        primaryHover: '#4338CA',
+                        success: '#059669',
+                        warning: '#D97706',
+                        danger: '#DC2626',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        .sidebar-link { transition: all 0.2s; }
+        .sidebar-link:hover { background-color: #EEF2FF; color: #4F46E5; }
+        .sidebar-link.active { background-color: #EEF2FF; color: #4F46E5; font-weight: 600; border-right: 3px solid #4F46E5; }
+        .btn-primary { background-color: #4F46E5; color: white; transition: all 0.2s; }
+        .btn-primary:hover { background-color: #4338CA; }
+        .btn-primary:disabled { background-color: #9CA3AF; cursor: not-allowed; }
+        .btn-secondary { background-color: white; color: #374151; border: 1px solid #D1D5DB; transition: all 0.2s; }
+        .btn-secondary:hover { background-color: #F9FAFB; }
+        .btn-danger { background-color: #DC2626; color: white; transition: all 0.2s; }
+        .btn-danger:hover { background-color: #B91C1C; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 12px; font-weight: 500; }
+        .badge-p0 { background-color: #FEE2E2; color: #991B1B; }
+        .badge-p1 { background-color: #FED7AA; color: #9A3412; }
+        .badge-p2 { background-color: #DBEAFE; color: #1E40AF; }
+        .badge-p3 { background-color: #F3F4F6; color: #6B7280; }
+        .badge-passed { background-color: #D1FAE5; color: #065F46; }
+        .badge-failed { background-color: #FEE2E2; color: #991B1B; }
+        .badge-pending { background-color: #FEF3C7; color: #92400E; }
+        .badge-active { background-color: #D1FAE5; color: #065F46; }
+        .badge-draft { background-color: #F3F4F6; color: #6B7280; }
+        .toast { position: fixed; top: 16px; right: 16px; z-index: 9999; padding: 12px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.3s ease; }
+        .toast-success { background-color: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; }
+        .toast-error { background-color: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9998; display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; border-radius: 12px; padding: 24px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .loading-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #fff; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航 -->
+    <nav class="bg-white shadow-sm border-b sticky top-0 z-50">
+        <div class="max-w-full mx-auto px-6 py-3 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <span class="text-2xl">🤖</span>
+                <h1 class="text-xl font-bold text-gray-800">AI 测试工具平台</h1>
+                <span class="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded">Test</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="flex">
+        <!-- 侧边栏 -->
+        <aside class="w-56 bg-white border-r min-h-[calc(100vh-57px)] sticky top-[57px]">
+            <nav class="py-4">
+                <div class="px-4 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">测试资产</div>
+                <a href="/cases/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'cases' %}active{% endif %}">
+                    <span class="mr-2">📝</span> 测试用例
+                </a>
+                <a href="/scripts/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'scripts' %}active{% endif %}">
+                    <span class="mr-2">⚡</span> 自动化脚本
+                </a>
+                <a href="/data/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'data' %}active{% endif %}">
+                    <span class="mr-2">🗄️</span> 测试数据
+                </a>
+                <a href="/bugs/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'bugs' %}active{% endif %}">
+                    <span class="mr-2">🐛</span> 缺陷管理
+                </a>
+
+                <div class="px-4 mt-6 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">AI 能力</div>
+                <a href="/ai/case-gen/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'ai_case_gen' %}active{% endif %}">
+                    <span class="mr-2">✨</span> AI 用例生成
+                </a>
+                <a href="/ai/script-gen/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'ai_script_gen' %}active{% endif %}">
+                    <span class="mr-2">🔧</span> AI 脚本生成
+                </a>
+                <a href="/ai/fail-analysis/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'ai_fail_analysis' %}active{% endif %}">
+                    <span class="mr-2">🔍</span> 失败分析
+                </a>
+                <a href="/ai/data-gen/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'ai_data_gen' %}active{% endif %}">
+                    <span class="mr-2">📊</span> 数据构造
+                </a>
+
+                <div class="px-4 mt-6 mb-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">分析</div>
+                <a href="/risks/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'risks' %}active{% endif %}">
+                    <span class="mr-2">⚠️</span> 风险分析
+                </a>
+                <a href="/assets/search/" class="sidebar-link flex items-center px-4 py-2.5 text-sm text-gray-700 {% if active_page == 'assets' %}active{% endif %}">
+                    <span class="mr-2">🔗</span> 资产搜索
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 p-6">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Toast 容器 -->
+    <div id="toast-container"></div>
+
+    <script>
+        // 通用工具函数
+        const API_BASE = '/api';
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function apiGet(url, params = {}) {
+            const query = new URLSearchParams(params).toString();
+            const response = await fetch(`${API_BASE}${url}${query ? '?' + query : ''}`);
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ error: '请求失败' }));
+                throw new Error(error.error || `HTTP ${response.status}`);
+            }
+            return response.json();
+        }
+
+        async function apiPost(url, data = {}) {
+            const response = await fetch(`${API_BASE}${url}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ error: '请求失败' }));
+                throw new Error(error.error || `HTTP ${response.status}`);
+            }
+            return response.json();
+        }
+
+        async function apiPut(url, data = {}) {
+            const response = await fetch(`${API_BASE}${url}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ error: '请求失败' }));
+                throw new Error(error.error || `HTTP ${response.status}`);
+            }
+            return response.json();
+        }
+
+        async function apiDelete(url) {
+            const response = await fetch(`${API_BASE}${url}`, { method: 'DELETE' });
+            if (!response.ok) {
+                const error = await response.json().catch(() => ({ error: '请求失败' }));
+                throw new Error(error.error || `HTTP ${response.status}`);
+            }
+            return response.json();
+        }
+
+        function formatDateTime(isoString) {
+            if (!isoString) return '-';
+            const d = new Date(isoString);
+            return d.toLocaleString('zh-CN', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit',
+            });
+        }
+
+        function getPriorityBadge(priority) {
+            const map = { 'P0': 'badge-p0', 'P1': 'badge-p1', 'P2': 'badge-p2', 'P3': 'badge-p3' };
+            return `<span class="badge ${map[priority] || 'badge-p3'}">${priority}</span>`;
+        }
+
+        function getStatusBadge(status) {
+            const map = {
+                'active': 'badge-active', 'draft': 'badge-draft',
+                'passed': 'badge-passed', 'failed': 'badge-failed',
+            };
+            return `<span class="badge ${map[status] || 'badge-pending'}">${status}</span>`;
+        }
+    </script>
+</body>
+</html>

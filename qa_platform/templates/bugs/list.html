@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+{% block title %}缺陷管理{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">缺陷管理</h2>
+            <p class="text-sm text-gray-500 mt-1">管理缺陷，支持 AI 智能分析和风险知识库沉淀</p>
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="openCreateModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+                🐛 提交缺陷
+            </button>
+            <button onclick="openAICreateModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm font-medium">
+                🤖 AI 智能提交
+            </button>
+        </div>
+    </div>
+
+    <!-- 筛选和统计 -->
+    <div class="grid grid-cols-5 gap-4">
+        <div class="bg-white rounded-xl shadow-sm p-4">
+            <div class="text-xs text-gray-500">阻断</div>
+            <div class="text-xl font-bold text-red-600" id="countBlocker">0</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4">
+            <div class="text-xs text-gray-500">严重</div>
+            <div class="text-xl font-bold text-orange-600" id="countCritical">0</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4">
+            <div class="text-xs text-gray-500">一般</div>
+            <div class="text-xl font-bold text-yellow-600" id="countMajor">0</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4">
+            <div class="text-xs text-gray-500">轻微</div>
+            <div class="text-xl font-bold text-blue-600" id="countMinor">0</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-4">
+            <div class="text-xs text-gray-500">总计</div>
+            <div class="text-xl font-bold text-gray-800" id="countTotal">0</div>
+        </div>
+    </div>
+
+    <!-- 筛选栏 -->
+<div class="bg-white rounded-xl shadow-sm p-4">
+    <div class="flex flex-wrap items-center gap-3">
+        <input type="text" id="filterTitle" placeholder="搜索Bug标题"
+               class="border rounded-lg px-3 py-2 text-sm w-40" onkeyup="if(event.key==='Enter'){loadBugs();}">
+        <select id="filterSeverity" class="border rounded-lg px-3 py-2 text-sm" onchange="loadBugs()">
+            <option value="">全部严重程度</option>
+            <option value="blocker">阻断</option>
+            <option value="critical">严重</option>
+            <option value="major">一般</option>
+            <option value="minor">轻微</option>
+            <option value="trivial">建议</option>
+        </select>
+        <select id="filterBugStatus" class="border rounded-lg px-3 py-2 text-sm" onchange="loadBugs()">
+            <option value="">全部状态</option>
+            <option value="new">新建</option>
+            <option value="confirmed">已确认</option>
+            <option value="in_progress">修复中</option>
+            <option value="fixed">已修复</option>
+            <option value="verified">已验证</option>
+            <option value="closed">已关闭</option>
+        </select>
+        <input type="text" id="filterModule" placeholder="模块名"
+               class="border rounded-lg px-3 py-2 text-sm w-32" onkeyup="if(event.key==='Enter'){loadBugs();}">
+        <button onclick="loadBugs()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+            🔍 查询
+        </button>
+        <button onclick="resetFilters()" class="text-sm text-gray-500 hover:text-gray-700">清除筛选</button>
+    </div>
+</div>
+
+    <!-- 缺陷列表 -->
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table class="w-full">
+            <thead class="bg-gray-50 border-b">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase w-8">
+                        <input type="checkbox" onclick="toggleSelectAll(this)">
+                    </th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">标题</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">严重程度</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">模块</th>
+                    <!-- <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">负责人</th> -->
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">更新时间</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                </tr>
+            </thead>
+            <tbody id="bugTableBody" class="divide-y">
+                <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="pagination" class="flex items-center justify-between">
+        <span id="pageInfo" class="text-sm text-gray-500"></span>
+        <div class="flex space-x-2" id="pageButtons"></div>
+    </div>
+</div>
+
+<!-- 创建缺陷弹窗 -->
+<div id="bugModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 900px;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="modalTitle" class="text-lg font-semibold">提交缺陷</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <form id="bugForm" onsubmit="saveBug(event)" class="space-y-4">
+            <input type="hidden" id="bugId">
+            <div class="grid grid-cols-3 gap-4">
+                <div class="col-span-2">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">缺陷标题 *</label>
+                    <input type="text" id="bugTitle" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：[支付] 微信支付回调失败导致订单状态未更新">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">严重程度 *</label>
+                    <select id="bugSeverity" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="major">一般</option>
+                        <option value="blocker">阻断</option>
+                        <option value="critical">严重</option>
+                        <option value="minor">轻微</option>
+                        <option value="trivial">建议</option>
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">所属模块 *</label>
+                    <input type="text" id="bugModule" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：支付模块">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">环境信息</label>
+                    <input type="text" id="bugEnv"
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：staging, Chrome 120">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">复现步骤 *</label>
+                <div id="reproStepsContainer" class="space-y-2">
+                    <div class="flex items-center space-x-2 repro-step-row">
+                        <span class="text-sm text-gray-400 w-6">1.</span>
+                        <input type="text" class="repro-input flex-1 border rounded-lg px-3 py-2 text-sm"
+                               placeholder="如：打开支付页面，选择微信支付">
+                        <button type="button" onclick="removeReproStep(this)" class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                    </div>
+                </div>
+                <button type="button" onclick="addReproStep()"
+                        class="mt-2 text-sm text-indigo-600 hover:text-indigo-800">+ 添加步骤</button>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">实际结果 *</label>
+                    <textarea id="bugActual" rows="3" required
+                              class="w-full border rounded-lg px-3 py-2 text-sm"
+                              placeholder="如：支付回调返回500，订单状态保持'待支付'"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">预期结果</label>
+                    <textarea id="bugExpected" rows="3"
+                              class="w-full border rounded-lg px-3 py-2 text-sm"
+                              placeholder="如：支付成功后订单状态变为'已支付'"></textarea>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">关联用例ID（可选）</label>
+                    <input type="text" id="bugRelatedCaseId"
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：uuid1, uuid2">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">关联脚本ID（可选）</label>
+                    <input type="text" id="bugRelatedScriptId"
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：uuid1, uuid2">
+                </div>
+            </div>
+            <div class="flex justify-end space-x-3 pt-2">
+                <button type="button" onclick="closeModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm">取消</button>
+                <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm">提交</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- AI智能提交弹窗 -->
+<div id="aiBugModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 700px;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">🤖 AI 智能提交缺陷</h3>
+            <button onclick="closeAIModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <form id="aiBugForm" onsubmit="aiCreateBug(event)" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">缺陷描述 *</label>
+                <textarea id="aiBugDescription" rows="4" required
+                          class="w-full border rounded-lg px-3 py-2 text-sm"
+                          placeholder="请简要描述缺陷现象，例如：支付页面点击微信支付后，页面无响应，控制台报500错误"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">关联用例ID（可选）</label>
+                    <input type="text" id="aiCaseId"
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="输入用例ID，AI将结合用例分析">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">关联脚本ID（可选）</label>
+                    <input type="text" id="aiScriptId"
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="输入脚本ID，AI将结合脚本分析">
+                </div>
+            </div>
+            <div class="p-3 bg-indigo-50 rounded-lg text-sm text-indigo-700">
+                💡 AI 将根据您提供的描述，自动分析并生成完整的缺陷信息（包括标题、复现步骤、严重程度等）
+            </div>
+            <div class="flex justify-end space-x-3 pt-2">
+                <button type="button" onclick="closeAIModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm">取消</button>
+                <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm">
+                    🚀 AI 解析并提交
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 缺陷详情弹窗 -->
+<div id="detailModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 900px;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">缺陷详情</h3>
+            <button onclick="document.getElementById('detailModal').classList.add('hidden')"
+                    class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <div id="detailContent" class="space-y-3 text-sm"></div>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+    let searchTimeout;
+
+    async function loadBugs(page = 1) {
+        currentPage = page;
+        const params = {
+            page, page_size: 15,
+            q: document.getElementById('filterTitle').value,
+            severity: document.getElementById('filterSeverity').value,
+            status: document.getElementById('filterBugStatus').value,
+            module: document.getElementById('filterModule').value,
+        };
+
+        try {
+            const data = await apiGet('/bugs/list/', params);
+            renderBugTable(data.results || []);
+            renderPagination(data);
+            updateCounts(data.results || []);
+        } catch (e) {
+            showToast('加载缺陷失败: ' + e.message, 'error');
+        }
+    }
+
+    function renderBugTable(bugs) {
+        const tbody = document.getElementById('bugTableBody');
+        if (bugs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">暂无缺陷</td></tr>';
+            return;
+        }
+
+        const severityBadge = {
+            'blocker': 'badge-p0', 'critical': 'badge-p1',
+            'major': 'badge-p2', 'minor': 'badge-p3', 'trivial': 'badge-p3',
+        };
+        const statusMap = {
+            'new': '新建', 'confirmed': '已确认', 'in_progress': '修复中',
+            'fixed': '已修复', 'verified': '已验证', 'closed': '已关闭',
+        };
+
+        tbody.innerHTML = bugs.map(b => `
+            <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3">
+                    <input type="checkbox" class="bug-checkbox" value="${b.id}">
+                </td>
+                <td class="px-4 py-3">
+                    <div class="font-medium text-sm text-gray-800 cursor-pointer hover:text-indigo-600 max-w-xs truncate"
+                         onclick="viewDetail('${b.id}')">${escapeHtml(b.title)}</div>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="badge ${severityBadge[b.severity] || 'badge-p3'}">${b.severity}</span>
+                </td>
+                <td class="px-4 py-3">
+                    <span class="badge ${b.bug_status === 'closed' ? 'badge-passed' : b.bug_status === 'new' ? 'badge-pending' : 'badge-active'}">
+                        ${statusMap[b.bug_status] || b.bug_status}
+                    </span>
+                </td>
+                <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(b.module)}</td>
+                <td class="px-4 py-3 text-sm text-gray-500">${formatDateTime(b.updated_at)}</td>
+                <td class="px-4 py-3">
+                    <div class="flex space-x-2">
+                        <button onclick="editBug('${b.id}')" class="text-indigo-600 hover:text-indigo-800 text-sm">编辑</button>
+                        <button onclick="deleteBug('${b.id}')" class="text-red-600 hover:text-red-800 text-sm">删除</button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function updateCounts(bugs) {
+        document.getElementById('countBlocker').textContent = bugs.filter(b => b.severity === 'blocker').length;
+        document.getElementById('countCritical').textContent = bugs.filter(b => b.severity === 'critical').length;
+        document.getElementById('countMajor').textContent = bugs.filter(b => b.severity === 'major').length;
+        document.getElementById('countMinor').textContent = bugs.filter(b => b.severity === 'minor').length;
+        document.getElementById('countTotal').textContent = bugs.length;
+    }
+
+    function renderPagination(data) {
+        document.getElementById('pageInfo').textContent =
+            `共 ${data.total} 条，第 ${data.page}/${data.total_pages} 页`;
+        const buttons = document.getElementById('pageButtons');
+        let html = '';
+        for (let i = 1; i <= data.total_pages; i++) {
+            html += `<button onclick="loadBugs(${i})"
+                class="px-3 py-1 text-sm rounded ${i === data.page ? 'bg-indigo-600 text-white' : 'bg-white border hover:bg-gray-50'}">
+                ${i}</button>`;
+        }
+        buttons.innerHTML = html;
+    }
+
+    function openCreateModal() {
+        document.getElementById('modalTitle').textContent = '提交缺陷';
+        document.getElementById('bugForm').reset();
+        document.getElementById('bugId').value = '';
+        resetReproSteps();
+        document.getElementById('bugModal').classList.remove('hidden');
+    }
+
+    function openAICreateModal() {
+        document.getElementById('aiBugForm').reset();
+        document.getElementById('aiBugModal').classList.remove('hidden');
+    }
+
+    async function editBug(id) {
+        try {
+            const data = await apiGet(`/bugs/${id}/`);
+            document.getElementById('modalTitle').textContent = '编辑缺陷';
+            document.getElementById('bugId').value = id;
+            document.getElementById('bugTitle').value = data.title || '';
+            document.getElementById('bugSeverity').value = data.severity || 'major';
+            document.getElementById('bugModule').value = data.module || '';
+            document.getElementById('bugEnv').value = (data.env_info || {}).env || '';
+            document.getElementById('bugActual').value = data.actual || '';
+            document.getElementById('bugExpected').value = data.expected || '';
+            document.getElementById('bugRelatedCaseId').value = data.case_id || '';
+            document.getElementById('bugRelatedScriptId').value = data.script_id || '';
+
+            const steps = data.reproduction_steps || [];
+            resetReproSteps();
+            steps.forEach((s, i) => {
+                if (i > 0) addReproStep();
+            });
+            document.querySelectorAll('.repro-input').forEach((input, i) => {
+                if (steps[i]) input.value = typeof steps[i] === 'string' ? steps[i] : steps[i].action || '';
+            });
+
+            document.getElementById('bugModal').classList.remove('hidden');
+        } catch (e) {
+            showToast('获取缺陷详情失败: ' + e.message, 'error');
+        }
+    }
+
+    async function saveBug(event) {
+        event.preventDefault();
+        const id = document.getElementById('bugId').value;
+
+        const reproSteps = [];
+        document.querySelectorAll('.repro-step-row').forEach((row, i) => {
+            const input = row.querySelector('.repro-input');
+            if (input.value.trim()) {
+                reproSteps.push({ step: i + 1, action: input.value.trim() });
+            }
+        });
+
+        const data = {
+            title: document.getElementById('bugTitle').value,
+            module: document.getElementById('bugModule').value,
+            severity: document.getElementById('bugSeverity').value,
+            reproduction_steps: reproSteps,
+            actual: document.getElementById('bugActual').value,
+            expected: document.getElementById('bugExpected').value,
+            env_info: { env: document.getElementById('bugEnv').value },
+            case_id: document.getElementById('bugRelatedCaseId').value.trim(),
+            script_id: document.getElementById('bugRelatedScriptId').value.trim(),
+        };
+
+        const relatedCaseId = document.getElementById('bugRelatedCaseId').value.trim();
+        if (relatedCaseId) {
+            data.case_id = relatedCaseId.split(',')[0].trim();
+        }
+        
+        const relatedScriptId = document.getElementById('bugRelatedScriptId').value.trim();
+        if (relatedScriptId) {
+            data.script_id = relatedScriptId.split(',')[0].trim();
+        }
+
+        try {
+            if (id) {
+                await apiPut(`/bugs/${id}/`, data);
+                showToast('缺陷更新成功');
+            } else {
+                await apiPost('/bugs/create/', data);
+                showToast('缺陷提交成功');
+            }
+            closeModal();
+            loadBugs(currentPage);
+        } catch (e) {
+            showToast('保存失败: ' + e.message, 'error');
+        }
+    }
+
+    async function aiCreateBug(event) {
+        event.preventDefault();
+        
+        const bugDescription = document.getElementById('aiBugDescription').value.trim();
+        if (!bugDescription) {
+            showToast('请填写缺陷描述', 'error');
+            return;
+        }
+
+        const caseId = document.getElementById('aiCaseId').value.trim();
+        const scriptId = document.getElementById('aiScriptId').value.trim();
+
+        showToast('🤖 AI 正在解析中，请稍候...');
+
+        try {
+            const result = await apiPost('/bugs/analyze/', { 
+                bug_description: bugDescription,
+                case_id: caseId || undefined,
+                script_id: scriptId || undefined
+            });
+            
+            if (result.success) {
+                showToast('🎉 AI 解析成功，缺陷已提交！');
+                closeAIModal();
+                loadBugs(1);
+            } else {
+                showToast('AI 解析失败: ' + (result.error || '未知错误'), 'error');
+            }
+        } catch (e) {
+            showToast('AI 解析失败: ' + e.message, 'error');
+        }
+    }
+
+    async function viewDetail(id) {
+        try {
+            const data = await apiGet(`/bugs/${id}/`);
+            const content = document.getElementById('detailContent');
+            content.innerHTML = `
+                <div class="flex items-center space-x-3 mb-3">
+                    <strong class="text-lg">${escapeHtml(data.title)}</strong>
+                    <span class="badge badge-p0">${data.severity}</span>
+                    <span class="badge badge-active">${data.bug_status}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><strong>模块：</strong>${escapeHtml(data.module)}</div>
+                </div>
+                <div><strong>复现步骤：</strong></div>
+                <ol class="list-decimal ml-5 space-y-1">
+                    ${(data.reproduction_steps || []).map(s => `<li>${escapeHtml(typeof s === 'string' ? s : s.action)}</li>`).join('')}
+                </ol>
+                <div class="p-3 bg-red-50 rounded-lg">
+                    <strong>实际结果：</strong>${escapeHtml(data.actual_result || '-')}
+                </div>
+                <div class="p-3 bg-green-50 rounded-lg">
+                    <strong>预期结果：</strong>${escapeHtml(data.expected_result || '-')}
+                </div>
+                ${data.ai_analysis && Object.keys(data.ai_analysis).length > 0 ? `
+                <div class="p-3 bg-purple-50 rounded-lg">
+                    <strong>AI 分析：</strong>
+                    <pre class="text-xs mt-1">${JSON.stringify(data.ai_analysis, null, 2)}</pre>
+                </div>` : ''}
+                <div class="text-xs text-gray-400">创建: ${formatDateTime(data.created_at)} | 更新: ${formatDateTime(data.updated_at)}</div>
+            `;
+            document.getElementById('detailModal').classList.remove('hidden');
+        } catch (e) {
+            showToast('获取详情失败: ' + e.message, 'error');
+        }
+    }
+
+    function addReproStep() {
+        const container = document.getElementById('reproStepsContainer');
+        const num = container.children.length + 1;
+        const div = document.createElement('div');
+        div.className = 'flex items-center space-x-2 repro-step-row';
+        div.innerHTML = `
+            <span class="text-sm text-gray-400 w-6">${num}.</span>
+            <input type="text" class="repro-input flex-1 border rounded-lg px-3 py-2 text-sm" placeholder="操作描述">
+            <button type="button" onclick="removeReproStep(this)" class="text-red-400 hover:text-red-600 text-sm">✕</button>
+        `;
+        container.appendChild(div);
+    }
+
+    function removeReproStep(btn) {
+        const row = btn.parentElement;
+        if (document.querySelectorAll('.repro-step-row').length > 1) {
+            row.remove();
+            document.querySelectorAll('.repro-step-row span').forEach((s, i) => s.textContent = `${i + 1}.`);
+        }
+    }
+
+    function resetReproSteps() {
+        const container = document.getElementById('reproStepsContainer');
+        container.innerHTML = `
+            <div class="flex items-center space-x-2 repro-step-row">
+                <span class="text-sm text-gray-400 w-6">1.</span>
+                <input type="text" class="repro-input flex-1 border rounded-lg px-3 py-2 text-sm" placeholder="操作描述">
+                <button type="button" onclick="removeReproStep(this)" class="text-red-400 hover:text-red-600 text-sm">✕</button>
+            </div>
+        `;
+    }
+
+    function closeModal() { document.getElementById('bugModal').classList.add('hidden'); }
+    function closeAIModal() { document.getElementById('aiBugModal').classList.add('hidden'); }
+    function toggleSelectAll(checkbox) {
+        document.querySelectorAll('.bug-checkbox').forEach(cb => cb.checked = checkbox.checked);
+    }
+    function debounceSearch() { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => loadBugs(1), 500); }
+    function resetFilters() {
+        document.getElementById('filterTitle').value = '';
+        document.getElementById('filterSeverity').value = '';
+        document.getElementById('filterBugStatus').value = '';
+        document.getElementById('filterModule').value = '';
+        loadBugs(1);
+    }
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        loadBugs();  // 页面加载时自动调用API
+    });
+
+    async function deleteBug(id) {
+        if (confirm('确定要删除该缺陷吗？此操作将把缺陷标记为已归档，无法撤销。')) {
+            try {
+                await apiDelete(`/assets/${id}/`);
+                showToast('删除成功');
+                loadBugs(currentPage);
+            } catch (e) {
+                showToast('删除失败: ' + e.message, 'error');
+            }
+        }
+    }
+
+    loadBugs();
+</script>
+{% endblock %}

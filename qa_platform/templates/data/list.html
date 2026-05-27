@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+{% block title %}测试数据管理{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">测试数据管理</h2>
+            <p class="text-sm text-gray-500 mt-1">管理测试数据模板，支持人工定义和 AI 生成</p>
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="openCreateModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+                ➕ 创建模板
+            </button>
+            <a href="/ai/data-gen/" class="btn-secondary px-4 py-2 rounded-lg text-sm font-medium">
+                ✨ AI 生成数据
+            </a>
+        </div>
+    </div>
+
+    <!-- 数据模板列表 -->
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table class="w-full">
+            <thead class="bg-gray-50 border-b">
+                <tr>
+                    <!-- <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase w-8">
+                        <input type="checkbox" onclick="toggleSelectAll(this)">
+                    </th> -->
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">模板名称</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">模块</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">格式</th>
+                    <!-- <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">生成数量</th> -->
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">更新时间</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                </tr>
+            </thead>
+            <tbody id="templateTableBody" class="divide-y">
+                <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">加载中...</td></tr>
+            </tbody>
+        </table>
+        
+        <!-- 分页控件 -->
+        <div class="border-t bg-gray-50 px-4 py-3 flex items-center justify-between sm:px-6">
+            <div id="pageInfo" class="text-sm text-gray-500"></div>
+            <div class="flex space-x-2" id="pageButtons"></div>
+        </div>
+    </div>
+
+    <!-- 快速生成数据区 -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+        <h3 class="text-lg font-semibold mb-4">快速生成数据</h3>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">选择模板</label>
+                <select id="quickTemplate" class="w-full border rounded-lg px-3 py-2 text-sm">
+                    <option value="">-- 选择已有模板 --</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">生成条数</label>
+                <input type="number" id="quickCount" value="10" min="1" max="1000"
+                       class="w-full border rounded-lg px-3 py-2 text-sm">
+            </div>
+        </div>
+        <button onclick="quickGenerate()" class="btn-primary px-6 py-2 rounded-lg text-sm mt-4">
+            ⚡ 快速生成
+        </button>
+        <div id="quickResult" class="mt-4 hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="font-medium text-sm">生成结果</span>
+                <button onclick="copyGeneratedData()" class="text-xs text-indigo-600 hover:text-indigo-800">复制JSON</button>
+            </div>
+            <pre id="quickResultContent" class="bg-gray-800 text-green-400 p-4 rounded-lg text-xs overflow-x-auto max-h-80"></pre>
+        </div>
+    </div>
+</div>
+
+<!-- 创建模板弹窗 -->
+<div id="templateModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="modalTitle" class="text-lg font-semibold">创建数据模板</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <form id="templateForm" onsubmit="saveTemplate(event)" class="space-y-4">
+            <input type="hidden" id="templateId">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">模板名称 *</label>
+                    <input type="text" id="tplTitle" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：用户注册测试数据">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">所属模块 *</label>
+                    <input type="text" id="tplModule" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：用户管理">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">数据格式</label>
+                    <select id="tplFormat" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="json">JSON</option>
+                        <option value="csv">CSV</option>
+                        <option value="sql">SQL</option>
+                        <option value="yaml">YAML</option>
+                    </select>
+                </div>
+                <!-- <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">每次生成条数</label>
+                    <input type="number" id="tplCount" value="1" min="1" max="10000"
+                           class="w-full border rounded-lg px-3 py-2 text-sm">
+                </div> -->
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">
+                    Schema 定义 (JSON格式)
+                    <span class="text-xs text-gray-400 ml-2">定义字段名、类型、约束</span>
+                </label>
+                <textarea id="tplSchema" rows="10" required
+                          class="w-full border rounded-lg px-3 py-2 text-sm font-mono"
+                          placeholder='{
+  "username": {"type": "string", "length": 8},
+  "email": {"type": "email"},
+  "phone": {"type": "phone"},
+  "age": {"type": "integer", "min": 18, "max": 65},
+  "status": {"type": "enum", "values": ["active", "inactive"]}
+}'></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">生成规则 (可选)</label>
+                <textarea id="tplRules" rows="4"
+                          class="w-full border rounded-lg px-3 py-2 text-sm font-mono"
+                          placeholder='{"username": {"prefix": "user_"}, "age": {"distribution": "normal"}}'></textarea>
+            </div>
+            <div class="flex justify-end space-x-3 pt-2">
+                <button type="button" onclick="closeModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm">取消</button>
+                <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let lastGeneratedData = null;
+    let currentPage = 1;
+    const pageSize = 10;
+
+    async function loadTemplates(page = 1) {
+        try {
+            currentPage = page;
+            const data = await apiGet('/assets/search/', { 
+                asset_type: 'data_template', 
+                page: page,
+                page_size: pageSize 
+            });
+            const templates = data.results || [];
+            renderTemplateTable(templates);
+            renderQuickTemplateSelect(templates);
+            renderPaginationControls(data);
+        } catch (e) {
+            showToast('加载模板失败: ' + e.message, 'error');
+        }
+    }
+
+    function renderTemplateTable(templates) {
+        const tbody = document.getElementById('templateTableBody');
+        if (templates.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">暂无数据模板</td></tr>';
+            return;
+        }
+        tbody.innerHTML = templates.map(t => `
+            <tr class="hover:bg-gray-50">
+                <td class="px-4 py-3 text-sm font-medium text-gray-800">${escapeHtml(t.title)}</td>
+                <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(t.module)}</td>
+                <td class="px-4 py-3"><span class="badge badge-active">${t.data_format || 'json'}</span></td>
+
+                <td class="px-4 py-3 text-sm text-gray-500">${formatDateTime(t.updated_at)}</td>
+                <td class="px-4 py-3">
+                    <div class="flex space-x-2">
+                        <button onclick="editTemplate('${t.id}')" class="text-blue-600 hover:text-blue-800 text-sm">编辑</button>
+                        <button onclick="deleteTemplate('${t.id}')" class="text-red-600 hover:text-red-800 text-sm">删除</button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    function renderQuickTemplateSelect(templates) {
+        const select = document.getElementById('quickTemplate');
+        select.innerHTML = '<option value="">-- 选择已有模板 --</option>' +
+            templates.map(t => `<option value="${t.id}">${escapeHtml(t.title)} (${escapeHtml(t.module)})</option>`).join('');
+    }
+
+    function renderPaginationControls(data) {
+        // 更新分页信息
+        document.getElementById('pageInfo').textContent = 
+            `共 ${data.total} 条，第 ${data.page}/${data.total_pages} 页`;
+
+        // 生成分页按钮
+        const buttonsContainer = document.getElementById('pageButtons');
+        buttonsContainer.innerHTML = '';
+
+        // 上一页按钮
+        if (data.page > 1) {
+            const prevButton = document.createElement('button');
+            prevButton.className = 'px-3 py-1 text-sm rounded bg-white border hover:bg-gray-50';
+            prevButton.textContent = '上一页';
+            prevButton.onclick = () => loadTemplates(data.page - 1);
+            buttonsContainer.appendChild(prevButton);
+        }
+
+        // 页码按钮
+        for (let i = 1; i <= data.total_pages; i++) {
+            const button = document.createElement('button');
+            button.className = `px-3 py-1 text-sm rounded ${
+                i === data.page ? 'bg-indigo-600 text-white' : 'bg-white border hover:bg-gray-50'
+            }`;
+            button.textContent = i;
+            button.onclick = () => loadTemplates(i);
+            buttonsContainer.appendChild(button);
+        }
+
+        // 下一页按钮
+        if (data.page < data.total_pages) {
+            const nextButton = document.createElement('button');
+            nextButton.className = 'px-3 py-1 text-sm rounded bg-white border hover:bg-gray-50';
+            nextButton.textContent = '下一页';
+            nextButton.onclick = () => loadTemplates(data.page + 1);
+            buttonsContainer.appendChild(nextButton);
+        }
+    }
+
+    function openCreateModal() {
+        document.getElementById('modalTitle').textContent = '创建数据模板';
+        document.getElementById('templateForm').reset();
+        document.getElementById('templateId').value = '';
+        document.getElementById('templateModal').classList.remove('hidden');
+    }
+
+    async function saveTemplate(event) {
+        event.preventDefault();
+        const id = document.getElementById('templateId').value;
+
+        let schema, rules;
+        try {
+            schema = JSON.parse(document.getElementById('tplSchema').value);
+        } catch (e) {
+            showToast('Schema 定义不是有效的JSON', 'error');
+            return;
+        }
+        try {
+            rules = JSON.parse(document.getElementById('tplRules').value || '{}');
+        } catch (e) {
+            showToast('生成规则不是有效的JSON', 'error');
+            return;
+        }
+
+        const data = {
+            title: document.getElementById('tplTitle').value,
+            module: document.getElementById('tplModule').value,
+            data_format: document.getElementById('tplFormat').value,
+            schema: schema,
+            rules: rules,
+        };
+
+        try {
+            if (id) {
+                // 如果有ID，则更新现有模板
+                await apiPut(`/data/templates/${id}/`, data);
+                showToast('模板更新成功');
+            } else {
+                // 如果没有ID，则创建新模板
+                await apiPost('/data/templates/', data);
+                showToast('模板创建成功');
+            }
+            closeModal();
+            loadTemplates(currentPage); // 重新加载当前页
+        } catch (e) {
+            showToast('保存失败: ' + e.message, 'error');
+        }
+    }
+
+    async function editTemplate(templateId) {
+        try {
+            const response = await apiGet(`/assets/${templateId}/`);
+            const asset = response;
+            document.getElementById('modalTitle').textContent = '编辑数据模板';
+            
+            document.getElementById('templateId').value = asset.id;
+            document.getElementById('tplTitle').value = asset.title || '';
+            document.getElementById('tplModule').value = asset.module || '';
+            document.getElementById('tplFormat').value = asset.data_format || 'json';
+            document.getElementById('tplSchema').value = JSON.stringify(asset.schema || {}, null, 2);
+            document.getElementById('tplRules').value = JSON.stringify(asset.rules || {}, null, 2);
+            
+            document.getElementById('templateModal').classList.remove('hidden');
+        } catch (e) {
+            showToast('获取模板信息失败: ' + e.message, 'error');
+        }
+    }
+
+    async function generateFromTemplate(templateId) {
+        const countInput = document.getElementById(`count_${templateId}`);
+        const count = countInput ? parseInt(countInput.value) || 1 : 1;
+        
+        try {
+            const data = await apiPost('/data/generate/', {
+                mode: 'template',
+                template_id: templateId,
+                count: count
+            });
+            lastGeneratedData = data.data;
+            document.getElementById('quickResult').classList.remove('hidden');
+            document.getElementById('quickResultContent').textContent = JSON.stringify(data.data, null, 2);
+            showToast(`成功生成 ${Array.isArray(data.data) ? data.data.length : 1} 条数据`);
+        } catch (e) {
+            showToast('生成失败: ' + e.message, 'error');
+        }
+    }
+
+    async function quickGenerate() {
+        const templateId = document.getElementById('quickTemplate').value;
+        if (!templateId) {
+            showToast('请先选择模板', 'error');
+            return;
+        }
+        const count = parseInt(document.getElementById('quickCount').value) || 10;
+        
+        try {
+            const data = await apiPost('/data/generate/', {
+                mode: 'template',
+                template_id: templateId,
+                count: count  // 添加生成数量参数
+            });
+            lastGeneratedData = data.data;
+            document.getElementById('quickResult').classList.remove('hidden');
+            document.getElementById('quickResultContent').textContent = JSON.stringify(data.data, null, 2);
+            showToast(`成功生成 ${Array.isArray(data.data) ? data.data.length : 1} 条数据`);
+        } catch (e) {
+            showToast('生成失败: ' + e.message, 'error');
+        }
+    }
+
+    function copyGeneratedData() {
+        if (!lastGeneratedData) return;
+        navigator.clipboard.writeText(JSON.stringify(lastGeneratedData, null, 2))
+            .then(() => showToast('已复制到剪贴板'))
+            .catch(() => showToast('复制失败', 'error'));
+    }
+
+    // function toggleSelectAll(checkbox) {
+    //     document.querySelectorAll('.template-checkbox').forEach(cb => cb.checked = checkbox.checked);
+    // }
+
+    async function deleteTemplate(id) {
+        if (!confirm('确定删除该模板吗？')) return;
+        try {
+            await apiDelete(`/assets/${id}/`);
+            showToast('模板已删除');
+            loadTemplates(currentPage); // 重新加载当前页
+        } catch (e) {
+            showToast('删除失败: ' + e.message, 'error');
+        }
+    }
+
+    function closeModal() { document.getElementById('templateModal').classList.add('hidden'); }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    // 在DOM加载完成后执行loadTemplates
+    document.addEventListener('DOMContentLoaded', function() {
+        loadTemplates(1);
+    });
+</script>
+{% endblock %}

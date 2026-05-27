@@ -1,0 +1,614 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: workflow
+  name: script_generation
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/deepseek:0.0.15@725407927b04e236212083d20e92830d60fa944e42cd357ef6902c160414f6f1
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: llm
+      id: 1779614875694-source-1779615585394-target
+      source: '1779614875694'
+      sourceHandle: source
+      target: '1779615585394'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: llm
+      id: 1779615585394-source-1779619302013-target
+      source: '1779615585394'
+      sourceHandle: source
+      target: '1779619302013'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1779619302013-source-1779631258594-target
+      source: '1779619302013'
+      sourceHandle: source
+      target: '1779631258594'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+      id: 1779631258594--1779631826983-target
+      source: '1779631258594'
+      sourceHandle: source
+      target: '1779631826983'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+      id: 1779631826983-false-1779632238316-target
+      source: '1779631826983'
+      sourceHandle: 'false'
+      target: '1779632238316'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: 1779631826983-true-1779632582001-target
+      source: '1779631826983'
+      sourceHandle: 'true'
+      target: '1779632582001'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: end
+      id: 1779632582001--1779633341099-target
+      source: '1779632582001'
+      sourceHandle: source
+      target: '1779633341099'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - default: ''
+          hint: ''
+          label: language
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: language
+        - default: ''
+          hint: ''
+          label: framework
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: framework
+        - default: ''
+          hint: ''
+          label: script_type
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: script_type
+        - default: ''
+          hint: ''
+          label: desc
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: desc
+      height: 187
+      id: '1779614875694'
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            temperature: 0.2
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: e95ce5b5-1875-4a6c-a3d8-16f7e8166b89
+          role: system
+          text: 你是一个资深的自动化测试脚本编写专家，精通多种自动化测试框架。你的任务是将输入的测试用例或接口文档转化为自动化脚本。
+        - id: 8cf63120-ed9f-4c49-987b-3a36f3b02dd1
+          role: user
+          text: '# 测试用例或接口文档描述：
+
+            {{#1779614875694.desc#}}
+
+            # 测试类型：{{#1779614875694.script_type#}}
+
+
+            # 生成要求：
+
+            1. 使用{{#1779614875694.language#}}语言 + {{#1779614875694.framework#}}框架
+
+            2. 包含完整的 import 语句
+
+            3. 使用 fixture 管理前置数据准备、后置清理等
+
+            4. 包含数据驱动支持（如有多个测试数据）
+
+            5. 包含请求头和认证处理
+
+            6. 包含响应状态码验证
+
+            7. 预留断言位置（标记为 # ASSERT_PLACEHOLDER）
+
+            8. 添加关键代码的注释
+
+            9. 添加日志信息和UI失败截图等
+
+            10. 考虑测试的可维护性和可复用性
+
+
+            # 代码规范：
+
+            1. 命名规范
+
+            - 文件名: test_<模块>_<功能>
+
+            - 类名: Test<功能描述>
+
+            - 方法名: test_<场景描述>
+
+            - 变量名: 见名知意
+
+            2. 错误处理
+
+            - 添加 timeout 设置
+
+            - 关键操作考虑重试机制
+
+            - 提供有意义的错误消息
+
+            3. 可维护性
+
+            - 硬编码值定义为常量
+
+            - 复用逻辑提取为工具函数
+
+
+            # 输出格式：
+
+            **直接输出完整的代码，不要额外解释。**
+
+            {{#1779614875694.language#}}
+
+            完整可执行的脚本代码
+
+            ...
+
+            ## 脚本结构：
+
+            文件头注释（描述、优先级等）
+
+            import 区域
+
+            fixtures 区域
+
+            测试函数
+
+            断言区域（用 # TODO: Add assertions 标记）'
+        selected: false
+        title: LLM
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779615585394'
+      position:
+        x: 382
+        y: 282
+      positionAbsolute:
+        x: 382
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            temperature: 0.1
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 9e401472-1387-405f-8ea0-9192cf096a35
+          role: system
+          text: 你是一个资深的测试断言编写专家。
+        - id: 7b04aa9f-b7b4-468d-ba3b-661f89ef8e48
+          role: user
+          text: '# 脚本代码：
+
+            {{#1779615585394.text#}}
+
+
+            # 原始用例或接口文档预期结果：
+
+            {{#1779614875694.desc#}}
+
+
+            # 生成详细准确的断言代码：
+
+            - 断言策略（精确匹配/模糊匹配/模式匹配，等）
+
+
+            - 断言点要明确到具体字段和期望值
+
+
+            - 使用描述性断言消息
+
+
+            - 分层断言：
+
+
+            状态码→结构→字段值→数据库状态（如需要）→业务规则
+
+
+
+            # 断言要求：
+
+            - 使用具体的期望值，不要模糊
+
+            - 包含失败时的描述性消息
+
+            - 考虑字段类型和格式
+
+            - 考虑空值和缺失值情况
+
+
+            # 输出：
+
+            替换 # ASSERT_PLACEHOLDER 标记的完整断言代码
+
+            其他部分代码原样完整输出'
+        selected: false
+        title: LLM 2
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779619302013'
+      position:
+        x: 684
+        y: 282
+      positionAbsolute:
+        x: 684
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "def main(script_code: str, language: str) -> dict:\n    # 对生成的脚本进行语法检查\n\
+          \    import json\n    \n    result = {\n        \"valid\": True,\n     \
+          \   \"errors\": [],\n        \"warnings\": [],\n    }\n    \n    if language\
+          \ == \"python\":\n        import ast\n        import re\n        code_match\
+          \ = re.search(r'```python\\n(.*?)```', script_code, re.DOTALL)\n       \
+          \ if code_match:\n            code = code_match.group(1)\n        else:\n\
+          \            code = script_code\n        result[\"formatted_code\"] = code\n\
+          \n        try:\n            ast.parse(code)\n            result[\"valid\"\
+          ] = True\n        except SyntaxError as e:\n            result[\"valid\"\
+          ] = False\n            result[\"errors\"].append({\n                \"line\"\
+          : e.lineno,\n                \"message\": str(e),\n                \"type\"\
+          : \"syntax_error\"\n            })\n        \n        # 基本检查\n        checks\
+          \ = [\n            (\"import\", \"缺少 import 语句\"),\n            (\"def test_\"\
+          , \"缺少测试函数定义\"),\n            (\"assert\", \"缺少 assert 断言\"),\n        \
+          \    (\"#\", \"缺少注释\"),\n        ]\n        \n        for check, warning\
+          \ in checks:\n            if check not in code:\n                result[\"\
+          warnings\"].append(warning)\n    \n    return result"
+        code_language: python3
+        outputs:
+          errors:
+            children: null
+            type: array[string]
+          formatted_code:
+            children: null
+            type: string
+          valid:
+            children: null
+            type: boolean
+          warnings:
+            children: null
+            type: array[string]
+        selected: false
+        title: 代码执行
+        type: code
+        variables:
+        - value_selector:
+          - '1779614875694'
+          - language
+          value_type: string
+          variable: language
+        - value_selector:
+          - '1779619302013'
+          - text
+          value_type: string
+          variable: script_code
+      height: 52
+      id: '1779631258594'
+      position:
+        x: 986
+        y: 282
+      positionAbsolute:
+        x: 986
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        cases:
+        - case_id: 'true'
+          conditions:
+          - comparison_operator: is
+            id: 78c77012-a4bc-49f8-a37f-e338e159ee0c
+            value: 'false'
+            varType: object
+            variable_selector:
+            - '1779631258594'
+            - valid
+          id: 'true'
+          logical_operator: and
+        selected: false
+        title: 条件分支
+        type: if-else
+      height: 124
+      id: '1779631826983'
+      position:
+        x: 1288
+        y: 282
+      positionAbsolute:
+        x: 1288
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        outputs:
+        - value_selector:
+          - '1779631258594'
+          - formatted_code
+          value_type: string
+          variable: text
+        selected: false
+        title: 输出
+        type: end
+      height: 88
+      id: '1779632238316'
+      position:
+        x: 1595
+        y: 379
+      positionAbsolute:
+        x: 1595
+        y: 379
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            temperature: 0.1
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: b9ebf160-8640-4089-8b8a-3fc866e6b8e5
+          role: system
+          text: '你是一个资深的测试代码调试和修复专家。
+
+            以下代码在语法检查或静态分析中发现问题，请修复。'
+        - id: c67afe20-cb7b-460c-80e9-d10e466a9bc4
+          role: user
+          text: '# 原始代码：
+
+            {{#1779619302013.text#}}
+
+
+            # 校验结果：
+
+            {{#1779631258594.errors#}}
+
+            {{#1779631258594.warnings#}}
+
+
+            # 修复要求：
+
+            ## 语法错误修复
+
+            - 所有 SyntaxError
+
+            - 缩进错误
+
+            - 未闭合的括号/引号
+
+            - 无效的转义序列
+
+            ## 导入修复
+
+            - 确保所有使用的库都已导入
+
+            ## 逻辑修复
+
+            - 变量未定义的问题
+
+            - 类型不匹配的问题
+
+            - 函数参数错误
+
+
+            # 输出要求：
+
+            **输出修复后的完整代码，确保可以直接运行，不要任何解释。
+
+            {{#1779614875694.language#}}
+
+            修复后的完整代码'
+        selected: false
+        title: LLM 3
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779632582001'
+      position:
+        x: 1595
+        y: 220
+      positionAbsolute:
+        x: 1595
+        y: 220
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        outputs:
+        - value_selector:
+          - '1779632582001'
+          - text
+          value_type: string
+          variable: text
+        selected: false
+        title: 输出 2
+        type: end
+      height: 88
+      id: '1779633341099'
+      position:
+        x: 1897
+        y: 220
+      positionAbsolute:
+        x: 1897
+        y: 220
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -1224
+      y: -132
+      zoom: 1
+  rag_pipeline_variables: []

@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}AI 用例生成{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">✨ AI 用例生成</h2>
+        <p class="text-sm text-gray-500 mt-1">输入需求描述，AI 自动生成标准化测试用例</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-6">
+        <!-- 输入区域 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">需求输入</h3>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">所属模块</label>
+                <input type="text" id="aiModule" placeholder="如：订单管理、用户认证"
+                       class="w-full border rounded-lg px-3 py-2">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">需求描述</label>
+                <textarea id="aiRequirement" rows="8"
+                          placeholder="请详细描述需要测试的功能需求，包括：
+- 正常业务流程
+- 异常处理逻辑
+- 边界条件
+- 业务规则
+
+示例：
+用户登录功能，支持手机号和密码登录。密码错误3次后锁定账户30分钟。
+登录成功后跳转到首页。支持记住密码功能。"
+                          class="w-full border rounded-lg px-3 py-2"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-1">生成选项</label>
+                <div class="flex items-center space-x-4">
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="checkbox" id="genPositive" checked> <span>正向场景</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="checkbox" id="genNegative" checked> <span>反向场景</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-sm">
+                        <input type="checkbox" id="genBoundary" checked> <span>边界场景</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex space-x-3">
+                <button onclick="generateCases()" id="genBtn" class="btn-primary px-6 py-2.5 rounded-lg text-sm font-medium flex-1">
+                    🚀 开始生成
+                </button>
+                <button onclick="clearInput()" class="btn-secondary px-4 py-2.5 rounded-lg text-sm">
+                    清空
+                </button>
+            </div>
+        </div>
+
+        <!-- 快捷模板区 -->
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <h3 class="text-lg font-semibold mb-4">快捷需求模板</h3>
+            <div class="space-y-3">
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                     onclick="useTemplate('login')">
+                    <div class="font-medium text-sm">用户登录</div>
+                    <p class="text-xs text-gray-500 mt-1">用户名/手机号/邮箱 + 密码登录，含错误处理</p>
+                </div>
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                     onclick="useTemplate('order')">
+                    <div class="font-medium text-sm">订单创建</div>
+                    <p class="text-xs text-gray-500 mt-1">商品下单、库存校验、支付流程</p>
+                </div>
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                     onclick="useTemplate('search')">
+                    <div class="font-medium text-sm">搜索功能</div>
+                    <p class="text-xs text-gray-500 mt-1">关键词搜索、筛选、分页、排序</p>
+                </div>
+                <div class="border rounded-lg p-3 cursor-pointer hover:bg-gray-50"
+                     onclick="useTemplate('upload')">
+                    <div class="font-medium text-sm">文件上传</div>
+                    <p class="text-xs text-gray-500 mt-1">文件类型校验、大小限制、上传进度</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成结果 -->
+    <div id="resultSection" class="bg-white rounded-xl shadow-sm p-6 hidden">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">生成结果</h3>
+            <div class="flex space-x-2">
+                <button onclick="saveAllCases()" class="btn-primary px-4 py-1.5 rounded-lg text-sm">
+                    💾 全部保存
+                </button>
+                <button onclick="exportCases()" class="btn-secondary px-4 py-1.5 rounded-lg text-sm">
+                    📥 导出
+                </button>
+            </div>
+        </div>
+        <div id="resultList" class="space-y-3 max-h-[600px] overflow-y-auto"></div>
+    </div>
+</div>
+
+<script>
+    const templates = {
+        login: {
+            module: '用户认证',
+            requirement: `用户登录功能需求：
+1. 支持手机号+密码登录
+2. 支持邮箱+密码登录
+3. 密码错误3次后锁定账户30分钟
+4. 登录成功后跳转到首页
+5. 支持"记住密码"功能（有效期7天）
+6. 未注册手机号提示"账号不存在"
+7. 登录超时时间为30秒
+8. 支持验证码登录（备用方案）`,
+        },
+        order: {
+            module: '订单管理',
+            requirement: `订单创建功能需求：
+1. 用户选择商品后点击"立即购买"
+2. 填写收货地址，支持新增/修改地址
+3. 选择支付方式（微信/支付宝/银行卡）
+4. 库存不足时提示"商品库存不足"
+5. 优惠券抵扣，满减活动自动计算
+6. 订单金额超过5000元需实名认证
+7. 下单后15分钟内未支付自动取消
+8. 同一商品限购5件`,
+        },
+        search: {
+            module: '搜索功能',
+            requirement: `全局搜索功能需求：
+1. 支持商品名称、店铺名称搜索
+2. 搜索结果按相关度排序
+3. 支持价格区间筛选
+4. 支持分类筛选
+5. 搜索结果分页，每页20条
+6. 无结果时展示"未找到相关商品"
+7. 搜索关键词记录到历史
+8. 热门搜索推荐`,
+        },
+        upload: {
+            module: '文件管理',
+            requirement: `文件上传功能需求：
+1. 支持上传 jpg/png/pdf/docx 格式
+2. 单文件不超过10MB
+3. 批量上传最多5个文件
+4. 上传时显示进度条
+5. 上传失败自动重试3次
+6. 文件名包含特殊字符时自动处理
+7. 上传空文件时提示错误
+8. 上传完成后返回文件URL和缩略图`,
+        },
+    };
+
+    let generatedCases = [];
+
+    function useTemplate(type) {
+        const tpl = templates[type];
+        if (tpl) {
+            document.getElementById('aiModule').value = tpl.module;
+            document.getElementById('aiRequirement').value = tpl.requirement;
+        }
+    }
+
+    async function generateCases() {
+        const module = document.getElementById('aiModule').value.trim();
+        const requirement = document.getElementById('aiRequirement').value.trim();
+
+        if (!requirement) {
+            showToast('请输入需求描述', 'error');
+            return;
+        }
+
+        const btn = document.getElementById('genBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner"></span> 生成中...';
+
+        try {
+            const data = await apiPost('/cases/create/', {
+                mode: 'ai',
+                module: module,
+                requirement: requirement,
+            });
+
+            generatedCases = data.cases || [];
+            renderResults(generatedCases);
+            document.getElementById('resultSection').classList.remove('hidden');
+            showToast(`成功生成 ${data.total} 条用例`);
+        } catch (e) {
+            showToast('生成失败: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '🚀 开始生成';
+        }
+    }
+
+    function renderResults(cases) {
+        const container = document.getElementById('resultList');
+        if (cases.length === 0) {
+            container.innerHTML = '<p class="text-gray-400 text-center py-8">暂无结果</p>';
+            return;
+        }
+
+        container.innerHTML = cases.map((c, i) => `
+            <div class="border rounded-lg p-4 bg-gray-50 hover:bg-white transition">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs text-gray-400">#${i + 1}</span>
+                        <span class="font-medium text-sm">${escapeHtml(c.title || '未命名')}</span>
+                        ${getPriorityBadge(c.priority || 'P2')}
+                        <span class="badge badge-active">${c.case_type || 'functional'}</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="editGeneratedCase(${i})" class="text-indigo-600 hover:text-indigo-800 text-xs">编辑</button>
+                        <button onclick="deleteGeneratedCase(${i})" class="text-red-400 hover:text-red-600 text-xs">删除</button>
+                    </div>
+                </div>
+                <div class="text-xs text-gray-600 space-y-1">
+                    <p><strong>前置：</strong>${escapeHtml(c.precondition || '无')}</p>
+                    <p><strong>步骤：</strong>${(c.steps || []).map(s => escapeHtml(typeof s === 'string' ? s : s.action)).join(' → ')}</p>
+                    <p><strong>预期：</strong>${escapeHtml(c.expected_result || c.expected || '无')}</p>
+                </div>
+                <div class="mt-2 text-xs text-gray-400">
+                    模块: ${escapeHtml(c.module || '')} | 标签: ${(c.tags || []).join(', ') || '-'}
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function saveAllCases() {
+        if (generatedCases.length === 0) {
+            showToast('没有可保存的用例，请先生成', 'error');
+            return;
+        }
+        showToast(`已保存 ${generatedCases.length} 条用例（已在生成时自动保存）`);
+        document.getElementById('resultSection').classList.add('hidden');
+        generatedCases = [];
+    }
+
+    function editGeneratedCase(index) {
+        const c = generatedCases[index];
+        // 跳转到用例列表页编辑
+        window.location.href = `/cases/?edit=${c.id}`;
+    }
+
+    function deleteGeneratedCase(index) {
+        generatedCases.splice(index, 1);
+        renderResults(generatedCases);
+    }
+
+    function exportCases() {
+        const text = generatedCases.map((c, i) => {
+            const steps = (c.steps || []).map(s => typeof s === 'string' ? s : `${s.step}. ${s.action}`).join('\n  ');
+            return `【用例${i + 1}】${c.title}
+模块: ${c.module}
+优先级: ${c.priority}
+类型: ${c.case_type}
+前置条件: ${c.precondition || '无'}
+步骤:
+  ${steps}
+预期结果: ${c.expected_result || c.expected || '无'}
+`;
+        }).join('\n---\n');
+
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `test_cases_${new Date().toISOString().slice(0,10)}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function clearInput() {
+        document.getElementById('aiModule').value = '';
+        document.getElementById('aiRequirement').value = '';
+        document.getElementById('resultSection').classList.add('hidden');
+        generatedCases = [];
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}

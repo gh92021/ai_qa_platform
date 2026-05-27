@@ -1,0 +1,774 @@
+{% extends "base.html" %}
+{% block title %}自动化脚本管理{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">自动化脚本管理</h2>
+            <p class="text-sm text-gray-500 mt-1">管理接口/UI自动化脚本，支持人工上传和 AI 生成</p>
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="openCreateModal()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+                ➕ 人工上传
+            </button>
+            <a href="/ai/script-gen/" class="btn-secondary px-4 py-2 rounded-lg text-sm font-medium">
+                ✨ AI 生成
+            </a>
+        </div>
+    </div>
+
+    <!-- 筛选栏 -->
+    <div class="bg-white rounded-xl shadow-sm p-4">
+        <div class="flex flex-wrap items-center gap-3">
+            <input type="text" id="searchKeyword" placeholder="搜索脚本标题..."
+                   class="border rounded-lg px-3 py-2 text-sm w-64" onkeyup="handleSearchInput(event)">
+            <select id="filterType" class="border rounded-lg px-3 py-2 text-sm" onchange="loadScripts()">
+                <option value="">全部类型</option>
+                <option value="api">接口自动化</option>
+                <option value="ui">UI自动化</option>
+                <option value="mobile">移动端自动化</option>
+                <option value="performance">性能脚本</option>
+            </select>
+            <select id="filterLanguage" class="border rounded-lg px-3 py-2 text-sm" onchange="loadScripts()">
+                <option value="">全部语言</option>
+                <option value="python">Python</option>
+                <option value="java">Java</option>
+                <option value="javascript">JavaScript</option>
+                <option value="go">Go</option>
+            </select>
+            <select id="filterFramework" class="border rounded-lg px-3 py-2 text-sm" onchange="loadScripts()">
+                <option value="">全部框架</option>
+                <option value="pytest">Pytest</option>
+                <option value="unittest">Unittest</option>
+                <option value="testng">TestNG</option>
+                <option value="playwright">Playwright</option>
+                <option value="selenium">Selenium</option>
+                <option value="locust">Locust</option>
+            </select>
+            <select id="filterStatus" class="border rounded-lg px-3 py-2 text-sm" onchange="loadScripts()">
+                <option value="">全部状态</option>
+                <option value="passed">通过</option>
+                <option value="failed">失败</option>
+                <option value="error">错误</option>
+                <option value="never">从未执行</option>
+            </select>
+            <button onclick="searchScripts()" class="btn-primary px-4 py-2 rounded-lg text-sm font-medium">
+                🔍 查询
+            </button>
+            <button onclick="resetFilters()" class="text-sm text-gray-500 hover:text-gray-700">清除筛选</button>
+            <button onclick="batchExecuteScripts()" class="btn-success px-4 py-2 rounded-lg text-sm font-medium ml-auto">
+                ▶️ 批量执行 (已选 <span id="selectedCount">0</span>)
+            </button>
+        </div>
+    </div>
+
+    <!-- 脚本列表 -->
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <table class="w-full">
+            <thead class="bg-gray-50 border-b">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                        <input type="checkbox" id="selectAll" onchange="toggleSelectAll()" class="rounded">
+                    </th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">脚本标题</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">类型</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">语言/框架</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">最后执行</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">成功率</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">更新时间</th>
+                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
+                </tr>
+            </thead>
+            <tbody id="scriptTableBody" class="divide-y">
+                <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="pagination" class="flex items-center justify-between">
+        <span id="pageInfo" class="text-sm text-gray-500"></span>
+        <div class="flex space-x-2" id="pageButtons"></div>
+    </div>
+</div>
+
+<!-- 创建/编辑脚本弹窗 -->
+<div id="scriptModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="modalTitle" class="text-lg font-semibold">创建脚本</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <form id="scriptForm" onsubmit="saveScript(event)" class="space-y-4">
+            <input type="hidden" id="scriptId">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">脚本标题 *</label>
+                    <input type="text" id="scriptTitle" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：登录接口自动化测试">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">所属模块 *</label>
+                    <input type="text" id="scriptModule" required
+                           class="w-full border rounded-lg px-3 py-2 text-sm"
+                           placeholder="如：用户认证">
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">脚本类型 *</label>
+                    <select id="scriptType" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="api">接口自动化</option>
+                        <option value="ui">UI自动化</option>
+                        <option value="mobile">移动端自动化</option>
+                        <option value="performance">性能脚本</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">语言 *</label>
+                    <select id="scriptLanguage" class="w-full border rounded-lg px-3 py-2 text-sm"
+                            onchange="updateFrameworkOptions()">
+                        <option value="python">Python</option>
+                        <option value="java">Java</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="go">Go</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">框架 *</label>
+                    <select id="scriptFramework" class="w-full border rounded-lg px-3 py-2 text-sm">
+                        <option value="pytest">Pytest</option>
+                        <option value="unittest">Unittest</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">关联用例ID（可选，逗号分隔）</label>
+                <input type="text" id="relatedCaseIds"
+                       class="w-full border rounded-lg px-3 py-2 text-sm"
+                       placeholder="如：uuid1, uuid2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">脚本内容</label>
+                <textarea id="scriptContent" rows="12"
+                          class="w-full border rounded-lg px-3 py-2 text-sm font-mono"
+                          placeholder="粘贴脚本代码或留空稍后填写..."></textarea>
+            </div>
+            <div class="flex justify-end space-x-3 pt-2">
+                <button type="button" onclick="closeModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm">取消</button>
+                <button type="submit" class="btn-primary px-4 py-2 rounded-lg text-sm">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 查看详情弹窗 -->
+<div id="detailModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 900px;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">脚本详情</h3>
+            <button onclick="document.getElementById('detailModal').classList.add('hidden')"
+                    class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <div id="detailContent" class="space-y-3 text-sm"></div>
+    </div>
+</div>
+
+<!-- 执行历史弹窗 -->
+<div id="executionHistoryModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 900px;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">执行历史</h3>
+            <button onclick="document.getElementById('executionHistoryModal').classList.add('hidden')"
+                    class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <div id="executionHistoryContent" class="space-y-3 text-sm max-h-96 overflow-y-auto"></div>
+    </div>
+</div>
+
+<!-- 自愈结果弹窗 -->
+<div id="healingModal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 950px; max-height: 90vh; overflow-y: auto;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-gray-800">AI 脚本自愈结果</h3>
+            <button onclick="closeHealingModal()" class="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        
+        <!-- 整体状态摘要 -->
+        <div id="healingStatusSummary" class="bg-gradient-to-r from-green-50 to-blue-50 rounded-lg p-4 mb-4 hidden">
+            <div class="flex items-center space-x-3">
+                <span class="text-2xl">✅</span>
+                <div>
+                    <p class="font-medium text-gray-800">自愈处理完成</p>
+                    <p class="text-sm text-gray-600">AI 已分析并修复脚本问题</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 修复后代码 -->
+        <div class="mb-4">
+            <h4 class="font-medium text-gray-700 mb-3 flex items-center">
+                <span class="mr-2">💻</span>修复后脚本内容
+            </h4>
+            <pre id="healingFixedCode" class="bg-gray-900 text-green-400 p-4 rounded-lg text-sm overflow-x-auto max-h-64 font-mono"></pre>
+        </div>
+        
+        <!-- 原始outputs数据（可折叠） -->
+        <div class="border rounded-lg overflow-hidden">
+            <div class="bg-gray-100 px-4 py-2 cursor-pointer hover:bg-gray-200" onclick="toggleOutputsDetail()">
+                <h4 class="font-medium text-gray-700 flex items-center justify-between">
+                    <span class="flex items-center">
+                        <span class="mr-2">🔍</span>原始 API 返回数据
+                    </span>
+                    <span id="outputsToggleIcon" class="text-gray-500">▼</span>
+                </h4>
+            </div>
+            <div id="outputsDetail" class="hidden">
+                <pre id="outputsRaw" class="bg-gray-50 p-4 text-xs text-gray-600 overflow-x-auto max-h-48"></pre>
+            </div>
+        </div>
+        
+        <div class="flex justify-end space-x-3 pt-4 mt-4 border-t">
+            <button onclick="closeHealingModal()" class="btn-secondary px-4 py-2 rounded-lg text-sm">关闭</button>
+            <button onclick="refreshScriptList()" class="btn-primary px-4 py-2 rounded-lg text-sm">刷新列表</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+const selectedScripts = new Set();
+
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('input[name="scriptCheckbox"]');
+    checkboxes.forEach(cb => {
+        cb.checked = selectAll.checked;
+        if (selectAll.checked) {
+            selectedScripts.add(cb.value);
+        } else {
+            selectedScripts.delete(cb.value);
+        }
+    });
+    updateSelectedCount();
+}
+
+function toggleSingleSelection(id) {
+    const checkbox = document.querySelector(`input[name="scriptCheckbox"][value="${id}"]`);
+    if (checkbox.checked) {
+        selectedScripts.add(id);
+    } else {
+        selectedScripts.delete(id);
+    }
+    updateSelectedCount();
+    
+    const allCheckboxes = document.querySelectorAll('input[name="scriptCheckbox"]');
+    document.getElementById('selectAll').checked = Array.from(allCheckboxes).every(cb => cb.checked);
+}
+
+function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = selectedScripts.size;
+}
+
+async function batchExecuteScripts() {
+    if (selectedScripts.size === 0) {
+        showToast('请先选择要执行的脚本', 'warning');
+        return;
+    }
+    
+    showToast('正在批量执行脚本...');
+    
+    try {
+        const response = await fetch('/api/scripts/execute/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                script_ids: Array.from(selectedScripts)
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showToast(`批量执行已启动，共 ${result.total_count} 个脚本`, 'success');
+            selectedScripts.clear();
+            document.getElementById('selectAll').checked = false;
+            updateSelectedCount();
+            loadScripts(currentPage);
+        } else {
+            showToast('批量执行失败: ' + (result.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        showToast('批量执行失败: ' + e.message, 'error');
+    }
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+const frameworkMap = {
+    'python': ['pytest', 'unittest', 'locust', 'selenium', 'playwright', 'appium'],
+    'java': ['testng', 'junit', 'selenium', 'appium'],
+    'javascript': ['playwright', 'jest', 'cypress'],
+    'go': ['testing', 'ginkgo'],
+};
+
+function updateFrameworkOptions() {
+    const lang = document.getElementById('scriptLanguage').value;
+    const frameworks = frameworkMap[lang] || [];
+    const select = document.getElementById('scriptFramework');
+    select.innerHTML = frameworks.map(f => `<option value="${f}">${f}</option>`).join('');
+}
+
+// 全选/取消全选功能
+function toggleSelectAll(checkbox) {
+const tbody = document.getElementById('scriptTableBody');
+    const checkboxes = tbody.querySelectorAll('input[type="checkbox"]');
+    
+checkboxes.forEach(cb => {
+        cb.checked = checkbox.checked;
+        const scriptId = cb.dataset.scriptId;
+        if (checkbox.checked) {
+            selectedScripts.add(scriptId);
+} else {
+            selectedScripts.clear();
+        }
+    });
+}
+
+// 单个复选框切换事件
+function toggleSingleSelection(checkbox) {
+    const scriptId = checkbox.dataset.scriptId;
+    if (checkbox.checked) {
+        selectedScripts.add(scriptId);
+    } else {
+        selectedScripts.delete(scriptId);
+    }
+    
+    // 更新全选复选框状态
+    const tbody = document.getElementById('scriptTableBody');
+    const allCheckboxes = tbody.querySelectorAll('input[type="checkbox"][data-script-id]');
+    const allSelected = allCheckboxes.length > 0 && allCheckboxes.length === [...allCheckboxes].filter(cb => cb.checked).length;
+    document.getElementById('selectAll').checked = allSelected;
+}
+
+// 批量执行脚本
+async function batchExecuteScripts() {
+    if (selectedScripts.size === 0) {
+        showToast('请至少选择一个脚本进行执行', 'warning');
+        return;
+    }
+
+    if (!confirm(`确定要执行选中的 ${selectedScripts.size} 个脚本吗？`)) {
+        return;
+    }
+
+    try {
+        const btn = document.querySelector('button[onclick="batchExecuteScripts()"]');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading-spinner"></span> 执行中...';
+
+        const response = await apiPost('/scripts/execute/', {
+            script_ids: Array.from(selectedScripts)
+        });
+
+        if (response.success) {
+            showToast(`成功提交 ${selectedScripts.size} 个脚本执行任务`);
+            
+            // 清空选中状态
+            selectedScripts.clear();
+            document.getElementById('selectAll').checked = false;
+            loadScripts(currentPage); // 刷新列表以更新执行状态
+        } else {
+            showToast(`执行失败: ${response.error || '未知错误'}`, 'error');
+        }
+    } catch (e) {
+        showToast(`执行失败: ${e.message}`, 'error');
+    }
+}
+
+// 查看执行历史
+async function viewExecutionHistory(scriptId) {
+    try {
+        const data = await apiGet(`/scripts/${scriptId}/executions/`);
+        const content = document.getElementById('executionHistoryContent');
+        
+        if (!data.history || data.history.length === 0) {
+            content.innerHTML = '<div class="text-center py-8 text-gray-500">暂无执行历史</div>';
+            document.getElementById('executionHistoryModal').classList.remove('hidden');
+            return;
+        }
+
+        content.innerHTML = `
+            <div class="mb-4">
+                <h4 class="font-medium mb-2">最近 ${data.history.length} 次执行记录</h4>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="border px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">执行时间</th>
+                            <th class="border px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                            <th class="border px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">耗时(ms)</th>
+                            <th class="border px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">环境</th>
+                            <th class="border px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">错误日志</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${data.history.map(exec => `
+                            <tr class="hover:bg-gray-50">
+                                <td class="border px-3 py-2 text-sm">${formatDateTime(exec.run_time)}</td>
+                                <td class="border px-3 py-2 text-sm">${getStatusBadge(exec.status)}</td>
+                                <td class="border px-3 py-2 text-sm">${exec.duration_ms || 0}ms</td>
+                                <td class="border px-3 py-2 text-sm">${exec.env || '-'}</td>
+                                <td class="border px-3 py-2 text-sm max-w-xs">
+                                    ${exec.error_log ? `
+                                        <details>
+                                            <summary class="cursor-pointer text-blue-600 hover:underline">查看日志</summary>
+                                            <pre class="bg-gray-100 p-2 mt-1 text-xs whitespace-pre-wrap">${escapeHtml(exec.error_log)}</pre>
+                                        </details>
+                                    ` : '-'}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        
+        document.getElementById('executionHistoryModal').classList.remove('hidden');
+    } catch (e) {
+        showToast('获取执行历史失败: ' + e.message, 'error');
+    }
+}
+
+async function loadScripts(page = 1) {
+    currentPage = page;
+    const params = {
+        page, page_size: 15,
+        script_type: document.getElementById('filterType').value,
+        language: document.getElementById('filterLanguage').value,
+        framework: document.getElementById('filterFramework').value,
+        status: document.getElementById('filterStatus').value,
+    };
+
+    // 添加关键词搜索参数
+    const keyword = document.getElementById('searchKeyword').value.trim();
+    if (keyword) {
+        params.keyword = keyword;
+    }
+
+    try {
+        const data = await apiGet('/scripts/list/', params);
+        renderScriptTable(data.results || []);
+        renderPagination(data);
+    } catch (e) {
+        showToast('加载脚本失败: ' + e.message, 'error');
+        document.getElementById('scriptTableBody').innerHTML =
+            '<tr><td colspan="8" class="px-4 py-8 text-center text-red-400">加载失败，请重试</td></tr>';
+    }
+}
+
+function handleSearchInput(event) {
+    if (event.key === 'Enter') {
+        searchScripts();
+    } else {
+        // 延迟搜索，避免频繁请求
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => searchScripts(), 500);
+    }
+}
+
+async function searchScripts() {
+    // 立即执行搜索，使用当前输入的关键字
+    loadScripts(1);
+}
+
+function renderScriptTable(scripts) {
+    const tbody = document.getElementById('scriptTableBody');
+    if (scripts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">暂无数据</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = scripts.map(s => `
+        <tr class="hover:bg-gray-50">
+            <td class="px-4 py-3">
+                <input type="checkbox" 
+                       data-script-id="${s.id}"
+                       onchange="toggleSingleSelection(this)"
+                       ${selectedScripts.has(s.id) ? 'checked' : ''}>
+            </td>
+            <td class="px-4 py-3">
+                <div class="font-medium text-sm text-gray-800 cursor-pointer hover:text-indigo-600"
+                     onclick="viewDetail('${s.id}')">${escapeHtml(s.title)}</div>
+                ${s.is_ai_generated ? '<span class="text-xs bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">AI</span>' : ''}
+            </td>
+            <td class="px-4 py-3">
+                <span class="badge badge-active">${s.script_type || '-'}</span>
+            </td>
+            <td class="px-4 py-3 text-sm text-gray-600">${s.language || '-'} / ${s.framework || '-'}</td>
+            <td class="px-4 py-3">${getStatusBadge(s.last_run_status || 'never')}</td>
+            <td class="px-4 py-3">
+                <div class="flex items-center space-x-2">
+                    <div class="w-16 bg-gray-200 rounded-full h-1.5">
+                        <div class="h-1.5 rounded-full ${(s.success_rate || 0) >= 80 ? 'bg-green-500' : (s.success_rate || 0) >= 50 ? 'bg-yellow-500' : 'bg-red-500'}"
+                             style="width: ${s.success_rate || 0}%"></div>
+                    </div>
+                    <span class="text-xs">${(s.success_rate || 0).toFixed(0)}%</span>
+                </div>
+            </td>
+            <td class="px-4 py-3 text-sm text-gray-500">${formatDateTime(s.updated_at)}</td>
+            <td class="px-4 py-3">
+                <div class="flex space-x-2">
+                    <button onclick="viewExecutionHistory('${s.id}')" class="text-green-600 hover:text-green-800 text-sm">执行历史</button>
+                    <button onclick="editScript('${s.id}')" class="text-indigo-600 hover:text-indigo-800 text-sm">编辑</button>
+                    <button onclick="healScript('${s.id}')" class="text-green-600 hover:text-green-800 text-sm">自愈</button>
+                    <button onclick="deleteScript('${s.id}')" class="text-red-600 hover:text-red-800 text-sm">删除</button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+    function renderPagination(data) {
+        document.getElementById('pageInfo').textContent =
+            `共 ${data.total} 条，第 ${data.page}/${data.total_pages} 页`;
+        const buttons = document.getElementById('pageButtons');
+        let html = '';
+        for (let i = 1; i <= data.total_pages; i++) {
+            html += `<button onclick="loadScripts(${i})"
+                class="px-3 py-1 text-sm rounded ${i === data.page ? 'bg-indigo-600 text-white' : 'bg-white border hover:bg-gray-50'}">
+                ${i}</button>`;
+        }
+        buttons.innerHTML = html;
+    }
+
+    function openCreateModal() {
+        document.getElementById('modalTitle').textContent = '创建脚本';
+        document.getElementById('scriptForm').reset();
+        document.getElementById('scriptId').value = '';
+        document.getElementById('scriptModal').classList.remove('hidden');
+    }
+
+
+async function editScript(id) {
+    try {
+        const data = await apiGet(`/scripts/${id}/`);
+        document.getElementById('modalTitle').textContent = '编辑脚本';
+        document.getElementById('scriptId').value = id;
+        document.getElementById('scriptTitle').value = data.title || '';
+        document.getElementById('scriptModule').value = data.module || '';
+        document.getElementById('scriptType').value = data.script_type || 'api';
+        document.getElementById('scriptLanguage').value = data.language || 'python';
+        updateFrameworkOptions();
+        document.getElementById('scriptFramework').value = data.framework || 'pytest';
+        document.getElementById('scriptContent').value = data.script_content || '';
+        
+        // 提取并显示关联用例ID
+        const relatedCaseIds = data.relations && data.relations.length > 0 
+            ? data.relations.map(r => r.target?.id).filter(Boolean).join(', ')
+            : '';
+        document.getElementById('relatedCaseIds').value = relatedCaseIds;
+        
+        document.getElementById('scriptModal').classList.remove('hidden');
+    } catch (e) {
+        showToast('获取脚本详情失败: ' + e.message, 'error');
+    }
+}
+
+async function saveScript(event) {
+    event.preventDefault();
+    const id = document.getElementById('scriptId').value;
+    const caseIds = document.getElementById('relatedCaseIds').value.split(',').map(s => s.trim()).filter(Boolean);
+
+    const data = {
+        title: document.getElementById('scriptTitle').value,
+        module: document.getElementById('scriptModule').value,
+        script_type: document.getElementById('scriptType').value,
+        language: document.getElementById('scriptLanguage').value,
+        framework: document.getElementById('scriptFramework').value,
+        script_content: document.getElementById('scriptContent').value,
+        case_ids: caseIds,
+    };
+
+    try {
+        if (id) {
+            await apiPut(`/scripts/${id}/`, data);
+            showToast('脚本更新成功');
+        } else {
+            await apiPost('/scripts/create/', { ...data, mode: 'manual' });
+            showToast('脚本创建成功');
+        }
+        closeModal();
+        loadScripts(currentPage);
+    } catch (e) {
+        showToast('保存失败: ' + e.message, 'error');
+    }
+}
+
+async function healScript(id) {
+    if (!confirm('确定对该脚本执行 AI 自愈吗？')) return;
+    showToast('正在执行自愈...');
+    try {
+        const result = await apiPost('/scripts/heal/', { script_id: id });
+        if (result.success) {
+            showHealingResult(result);
+        } else {
+            showToast('自愈失败: ' + (result.error || '未知错误'), 'error');
+        }
+    } catch (e) {
+        showToast('自愈失败: ' + e.message, 'error');
+    }
+}
+
+function showHealingResult(result) {
+    // 根据 auto_fixable 决定是否显示状态摘要
+    const statusSummary = document.getElementById('healingStatusSummary');
+    if (result.outputs?.auto_fixable === true && result.outputs?.script_fix) {
+        statusSummary.classList.remove('hidden');
+    } else {
+        statusSummary.classList.add('hidden');
+    }
+    
+    // 展示修复后的代码
+    document.getElementById('healingFixedCode').textContent = result.outputs?.script_fix?.fixed_script || result.outputs?.fixed_script || '未返回修复后的代码';
+    
+    // 展示完整的原始outputs数据
+    const outputsText = result.outputs ? JSON.stringify(result.outputs, null, 2) : '无 outputs 数据';
+    document.getElementById('outputsRaw').textContent = outputsText;
+    
+    // 重置折叠状态
+    document.getElementById('outputsDetail').classList.add('hidden');
+    document.getElementById('outputsToggleIcon').textContent = '▼';
+    
+    document.getElementById('healingModal').classList.remove('hidden');
+}
+
+function toggleOutputsDetail() {
+    const detail = document.getElementById('outputsDetail');
+    const icon = document.getElementById('outputsToggleIcon');
+    
+    if (detail.classList.contains('hidden')) {
+        detail.classList.remove('hidden');
+        icon.textContent = '▲';
+    } else {
+        detail.classList.add('hidden');
+        icon.textContent = '▼';
+    }
+}
+
+function closeHealingModal() {
+    document.getElementById('healingModal').classList.add('hidden');
+}
+
+function refreshScriptList() {
+    closeHealingModal();
+    loadScripts(currentPage);
+}
+
+async function viewDetail(id) {
+    try {
+        const data = await apiGet(`/scripts/${id}/`);
+        const content = document.getElementById('detailContent');
+        content.innerHTML = `
+            <div class="flex items-center space-x-3 mb-3">
+                <strong>${escapeHtml(data.title)}</strong>
+                <span class="badge badge-active">${data.script_type}</span>
+                <span class="text-xs text-gray-400">${data.language} / ${data.framework}</span>
+            </div>
+            <div><strong>模块：</strong>${escapeHtml(data.module)}</div>
+            <div><strong>执行成功率：</strong>${(data.success_rate || 0).toFixed(0)}% (共${data.run_count || 0}次)</div>
+            <div><strong>最后执行：</strong>${getStatusBadge(data.last_run_status || 'never')} ${formatDateTime(data.last_run_time)}</div>
+            ${data.relations && data.relations.length > 0 ? `
+            <div class="mt-3">
+                <strong>关联用例：</strong>
+                <div class="space-y-1 mt-1">
+                    ${data.relations.map(r => `
+                        <div class="text-xs bg-gray-100 px-2 py-1 rounded inline-block mr-2 mb-1">
+                            <span class="text-gray-600">${r.relation_type_display}</span>: 
+                            <span class="text-indigo-600">${escapeHtml(r.target?.title || '-')}</span>
+                            <span class="text-gray-400 text-xs">(ID: ${r.target?.id?.substring(0, 8)}...)</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>` : ''}
+            <div class="mt-3">
+                <strong>脚本内容：</strong>
+                <pre class="bg-gray-800 text-green-400 p-4 rounded-lg text-xs mt-1 overflow-x-auto max-h-96">${escapeHtml(data.script_content || '(空)')}</pre>
+            </div>
+            ${data.healing_history && data.healing_history.length > 0 ? `
+            <div class="mt-3">
+                <strong>自愈历史：</strong>
+                <div class="space-y-2 mt-1">
+                    ${data.healing_history.slice().reverse().map((h, index) => `
+                        <div class="border rounded-lg p-3 text-xs">
+                            <div class="font-medium">${formatDateTime(h.timestamp)} - 自愈记录 ${data.healing_history.length - index}</div>
+                            <div class="mt-1"><strong>变更说明：</strong> ${escapeHtml(h.changes || '无说明')}</div>
+                            <details class="mt-2">
+                                <summary class="cursor-pointer text-blue-600 hover:underline">查看原始错误</summary>
+                                <pre class="bg-gray-100 p-2 mt-1 whitespace-pre-wrap">${escapeHtml(h.error || '(无错误信息)')}</pre>
+                            </details>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>` : ''}
+        `;
+        document.getElementById('detailModal').classList.remove('hidden');
+        } catch (e) {
+            showToast('获取详情失败: ' + e.message, 'error');
+        }
+    }
+
+    async function deleteScript(id) {
+        if (!confirm('确定删除该脚本吗？')) return;
+        try {
+            await apiDelete(`/assets/${id}/`);
+            showToast('脚本已删除');
+            loadScripts(currentPage);
+        } catch (e) {
+            showToast('删除失败: ' + e.message, 'error');
+        }
+    }
+
+    function closeModal() { document.getElementById('scriptModal').classList.add('hidden'); }
+    
+    function debounceSearch() { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => loadScripts(1), 500); }
+
+    function resetFilters() {
+        document.getElementById('searchKeyword').value = '';
+        document.getElementById('filterType').value = '';
+        document.getElementById('filterLanguage').value = '';
+        document.getElementById('filterFramework').value = '';
+        document.getElementById('filterStatus').value = '';
+        loadScripts(1);
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    // 页面加载时自动调用 GET /api/scripts/list/
+    document.addEventListener('DOMContentLoaded', function() {
+        loadScripts();
+    });
+</script>
+{% endblock %}

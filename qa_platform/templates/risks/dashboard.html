@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}风险分析{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">⚠️ 风险分析</h2>
+        <p class="text-sm text-gray-500 mt-1">基于测试覆盖、缺陷密度、通过率等多维度进行风险评估</p>
+    </div>
+
+    <!-- 总览卡片 -->
+    <div class="grid grid-cols-4 gap-4">
+        <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="text-sm text-gray-500">总用例数</div>
+            <div class="text-2xl font-bold mt-1" id="totalCases">-</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="text-sm text-gray-500">活跃缺陷</div>
+            <div class="text-2xl font-bold text-red-600 mt-1" id="totalBugs">-</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="text-sm text-gray-500">高严重缺陷</div>
+            <div class="text-2xl font-bold text-orange-600 mt-1" id="highSeverityBugs">-</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-5">
+            <div class="text-sm text-gray-500">平均通过率</div>
+            <div class="text-2xl font-bold text-green-600 mt-1" id="avgPassRate">-</div>
+        </div>
+    </div>
+
+    <!-- 风险详情表格 -->
+    <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b">
+            <h3 class="text-lg font-semibold">模块风险详情</h3>
+        </div>
+        <table class="w-full">
+            <thead class="bg-gray-50 border-b">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">模块</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">用例数</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">缺陷数</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">高严重缺陷</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">通过率</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">风险评分</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">风险等级</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">风险因素</th>
+                </tr>
+            </thead>
+            <tbody id="riskTableBody" class="divide-y">
+                <tr><td colspan="8" class="px-6 py-8 text-center text-gray-400">加载中...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 刷新 -->
+    <div class="flex justify-end">
+        <button onclick="loadRiskData()" class="btn-secondary px-4 py-2 rounded-lg text-sm">
+            🔄 刷新数据
+        </button>
+    </div>
+</div>
+
+<script>
+    async function loadRiskData() {
+        try {
+            const data = await apiGet('/risks/analysis/');
+            const riskData = data.risk_data || {};
+
+            // 计算总览
+            let totalCases = 0, totalBugs = 0, highSevBugs = 0, totalPassRate = 0;
+            const modules = Object.keys(riskData);
+
+            modules.forEach(mod => {
+                const m = riskData[mod];
+                totalCases += m.case_count || 0;
+                totalBugs += m.bug_count || 0;
+                highSevBugs += m.high_severity_bugs || 0;
+                totalPassRate += m.recent_pass_rate || 0;
+            });
+
+            document.getElementById('totalCases').textContent = totalCases;
+            document.getElementById('totalBugs').textContent = totalBugs;
+            document.getElementById('highSeverityBugs').textContent = highSevBugs;
+            document.getElementById('avgPassRate').textContent =
+                modules.length > 0 ? `${(totalPassRate / modules.length).toFixed(1)}%` : '-';
+
+            // 渲染表格
+            const riskLevelClass = {
+                'critical': 'risk-critical',
+                'high': 'risk-high',
+                'medium': 'risk-medium',
+                'low': 'risk-low',
+            };
+
+            const tbody = document.getElementById('riskTableBody');
+            tbody.innerHTML = modules
+                .sort((a, b) => riskData[b].risk_score - riskData[a].risk_score)
+                .map(mod => {
+                    const m = riskData[mod];
+                    const riskClass = riskLevelClass[m.risk_level] || 'risk-low';
+                    return `
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-3 text-sm font-medium">${escapeHtml(mod)}</td>
+                        <td class="px-6 py-3 text-sm">${m.case_count}</td>
+                        <td class="px-6 py-3 text-sm">${m.bug_count}</td>
+                        <td class="px-6 py-3 text-sm ${m.high_severity_bugs > 0 ? 'text-red-600 font-medium' : ''}">${m.high_severity_bugs}</td>
+                        <td class="px-6 py-3 text-sm">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-16 bg-gray-200 rounded-full h-1.5">
+                                    <div class="h-1.5 rounded-full ${m.recent_pass_rate >= 80 ? 'bg-green-500' : m.recent_pass_rate >= 60 ? 'bg-yellow-500' : 'bg-red-500'}"
+                                         style="width: ${m.recent_pass_rate}%"></div>
+                                </div>
+                                <span>${m.recent_pass_rate}%</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-3 text-sm font-bold">${m.risk_score}</td>
+                        <td class="px-6 py-3">
+                            <span class="badge ${riskClass}">${m.risk_level}</span>
+                        </td>
+                        <td class="px-6 py-3 text-xs text-gray-500">
+                            ${(m.risk_factors || []).join('<br>') || '-'}
+                        </td>
+                    </tr>`;
+                }).join('');
+        } catch (e) {
+            showToast('加载风险数据失败: ' + e.message, 'error');
+        }
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+    }
+
+    loadRiskData();
+</script>
+{% endblock %}

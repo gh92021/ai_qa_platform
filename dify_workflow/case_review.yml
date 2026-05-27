@@ -1,0 +1,529 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: workflow
+  name: case_review
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/deepseek:0.0.15@725407927b04e236212083d20e92830d60fa944e42cd357ef6902c160414f6f1
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: knowledge-retrieval
+      id: 1779355805461-source-1779356139962-target
+      source: '1779355805461'
+      sourceHandle: source
+      target: '1779356139962'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: llm
+      id: 1779356139962-source-1779355939455-target
+      source: '1779356139962'
+      sourceHandle: source
+      target: '1779355939455'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: if-else
+      id: 1779356139962-source-1779358121345-target
+      source: '1779356139962'
+      sourceHandle: source
+      target: '1779358121345'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: 1779358121345-true-1779356772735-target
+      source: '1779358121345'
+      sourceHandle: 'true'
+      target: '1779356772735'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: llm
+      id: 1779356139962-source-1779358348737-target
+      source: '1779356139962'
+      sourceHandle: source
+      target: '1779358348737'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1779355939455-source-1779358840269-target
+      source: '1779355939455'
+      sourceHandle: source
+      target: '1779358840269'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1779356772735-source-1779358840269-target
+      source: '1779356772735'
+      sourceHandle: source
+      target: '1779358840269'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1779358348737-source-1779358840269-target
+      source: '1779358348737'
+      sourceHandle: source
+      target: '1779358840269'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+      id: 1779358840269-source-1779359457286-target
+      source: '1779358840269'
+      sourceHandle: source
+      target: '1779359457286'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - default: ''
+          hint: ''
+          label: case_content
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: case_content
+        - hint: ''
+          label: mode
+          options:
+          - single
+          - batch
+          placeholder: ''
+          required: true
+          type: select
+          variable: mode
+        - default: ''
+          hint: ''
+          label: requirement
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: requirement
+      height: 161
+      id: '1779355805461'
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - '1779356139962'
+          - result
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 4d4f5232-87ec-4d53-94ff-0436065d283a
+          role: system
+          text: 你是一个资深的测试用例完整性审核专家。
+        - id: 7466f1e2-e192-4bdd-a0c5-741708906e0b
+          role: user
+          text: "# 待审核用例：\n{{#1779355805461.case_content#}}\n\n# 需求描述：\n{{#1779355805461.requirement#}}\n\
+            \n# 参考资料：\n{{#context#}}\n\n# 检查清单：\n1.  前置条件是否完整列出\n   - 需要的数据/状态是否明确\n\
+            \   - 依赖服务/接口是否说明\n\n2.  操作步骤是否完整\n   - 是否包含所有必要的操作\n   - 步骤之间的逻辑是否连贯\n\
+            \   - 是否遗漏了重要步骤\n\n3.  预期结果是否明确\n   - 是否有可验证的检查点\n   - 是否包含UI/数据/接口层面的验证\n\
+            \   - 预期结果是否与操作步骤对应\n\n4.  测试数据（若有）是否具体\n   - 关键字段值是否明确\n   - 数据类型是否匹配\n\
+            \n# 输出JSON：\n{\n  \"completeness_score\": 8,\n  \"missing_elements\":\
+            \ [\n    {\n      \"type\": \"precondition/step/expected/data\",\n   \
+            \   \"description\": \"缺失描述\",\n      \"severity\": \"high/medium/low\"\
+            \n    }\n  ],\n  \"complete_sections\": [\"列出完整的部分\"],\n  \"overall_assessment\"\
+            : \"完整性评估总结\"\n}\n\n*** 注意： ***\n- 你只需要关注提供给你的用例所验证的场景内容本身，无需考虑其他未给出的用例或测试场景。\n\
+            - 输出概括性的描述，语言要精炼简洁，不要长篇大论。\n- 如果输入包含多个用例，输出的missing_elements.description要以实际的case_id（用双括号括起来，**括号禁止省略**）作为开头，示例：\n\
+            ……\n\"description\": \"((case_id))-缺失描述\",\n……"
+        selected: false
+        structured_output_enabled: false
+        title: LLM
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779355939455'
+      position:
+        x: 950.5875863060373
+        y: 127.80456728293962
+      positionAbsolute:
+        x: 950.5875863060373
+        y: 127.80456728293962
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        dataset_ids:
+        - JyO4tVmiIJu0PlPeXkEc9jQlbwkevmIPAUBe6y+un3RmtxMzzxr3cUCbY1WMmauE
+        multiple_retrieval_config:
+          reranking_enable: false
+          reranking_mode: reranking_model
+          top_k: 4
+        query_attachment_selector: []
+        query_variable_selector:
+        - '1779355805461'
+        - case_content
+        retrieval_mode: multiple
+        selected: false
+        title: 知识检索
+        type: knowledge-retrieval
+      height: 90
+      id: '1779356139962'
+      position:
+        x: 382
+        y: 303
+      positionAbsolute:
+        x: 382
+        y: 303
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - '1779356139962'
+          - result
+        model:
+          completion_params:
+            max_tokens: 4596
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 0a3f6848-7dfd-4ab0-93bd-abc7f02fb2ce
+          role: system
+          text: 你是一个资深的测试覆盖度分析专家。
+        - id: e7a8d89d-f002-4ebb-9947-db81256dfce2
+          role: user
+          text: "# 待审核用例：\n{{#1779355805461.case_content#}}\n\n# 需求描述：\n{{#1779355805461.requirement#}}\n\
+            \n# 业务规则参考：\n{{#context#}}\n\n# 分析维度：\n1. 正向场景覆盖：\n   - 核心主流程是否被覆盖\n \
+            \  - 正常业务流转是否完整\n\n2. 反向场景覆盖：\n   - 异常输入是否被测试\n   - 错误处理路径是否被覆盖\n\n3.\
+            \ 边界场景覆盖：\n   - 数值边界是否被测试\n   - 字段长度边界是否被测试\n\n4. 权限场景覆盖：\n   - 不同角色是否被考虑\n\
+            \   - 越权操作是否被测试\n\n5. 数据状态覆盖：\n   - 不同数据状态是否被测试\n   - 并发/事务场景是否被考虑\n\n\
+            # 输出JSON：\n{\n  \"coverage_score\": 7,\n  \"covered_scenarios\": [\"已覆盖的场景列表\"\
+            ],\n  \"uncovered_scenarios\": [\n    {\n      \"scenario\": \"未覆盖场景\"\
+            ,\n      \"importance\": \"high/medium/low\",\n      \"suggested_case\"\
+            : \"建议用例描述\"\n    }\n  ],\n}\n\n*** 注意： ***\n- 输出概括性的描述，语言要精炼简洁，不要长篇大论。\n\
+            - 输出的uncovered_scenarios.scenario要以实际的case_id（用双括号括起来，**括号禁止省略**）作为开头，示例：\n\
+            ……\n\"description\": \"((case_id))-未覆盖场景\",\n……"
+        selected: false
+        title: LLM 2
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779356772735'
+      position:
+        x: 950.5875863060373
+        y: 289.9768010994804
+      positionAbsolute:
+        x: 950.5875863060373
+        y: 289.9768010994804
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        cases:
+        - case_id: 'true'
+          conditions:
+          - comparison_operator: is
+            id: 4f8d0a74-bb29-4485-806b-673391c4fd40
+            value: batch
+            varType: string
+            variable_selector:
+            - '1779355805461'
+            - mode
+          id: 'true'
+          logical_operator: and
+        selected: false
+        title: 条件分支
+        type: if-else
+      height: 124
+      id: '1779358121345'
+      position:
+        x: 678.8464457223097
+        y: 265.7766483233596
+      positionAbsolute:
+        x: 678.8464457223097
+        y: 265.7766483233596
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 0.3
+            thinking: false
+          mode: chat
+          name: deepseek-v4-flash
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: 52c30bf6-f1b2-44f9-8bbe-cccce190d1cd
+          role: system
+          text: 你是一个资深的测试用例规范性审核专家。
+        - id: 88a252ce-1d5f-462a-aa76-6fc711170567
+          role: user
+          text: "# 待审核用例：\n{{#1779355805461.case_content#}}\n\n# 检测规则：\n1. 模糊词汇检测：\n\
+            \   - \"大概\"、\"可能\"、\"也许\"、\"或者\" → 需要明确\n   - \"等\"、\"等等\" → 需要列出所有项\n\
+            \   - \"一些\"、\"某些\"、\"若干\" → 需要具体化\n   - \"相关\"、\"相应\"、\"适当\" → 需要明确指向\n\
+            \n2. 不可验证表述：\n   - \"系统正常\" → 需要定义什么是正常\n   - \"显示正确\" → 需要描述正确的具体表现\n\
+            \   - \"操作成功\" → 需要定义成功的标准\n\n3. 数据(若必需)缺失：\n   - 关键输入值未指定\n   - 预期数值未明确\n\
+            \n4. 步骤跳跃：\n   - 步骤间缺少必要的中间步骤\n   - 从输入直接跳到预期结果\n\n# 输出JSON：\n{\n  \"\
+            clarity_score\": 8,\n  \"vague_expressions\": [\n    {\n      \"location\"\
+            : \"在XX步骤中\",\n      \"original\": \"原始模糊表述\",\n      \"suggestion\":\
+            \ \"建议修改为\",\n      \"severity\": \"high/medium/low\"\n    }\n  ],\n \
+            \ \"step_continuity_issues\": [\n    {\n      \"between\": \"步骤X和步骤Y之间\"\
+            ,\n      \"missing_step\": \"缺失的步骤描述\"\n    }\n  ]\n}\n\n*** 注意： ***\n\
+            - 你只需要关注提供给你的用例内容本身，无需考虑其他未给出的用例。\n- 输出概括性的描述，语言要精炼简洁，不要长篇大论。\n- 如果输入包含多个用例，输出的vague_expressions.original要以实际的case_id（用双括号括起来，**括号禁止省略**）作为开头，示例：\n\
+            ……\n\"description\": \"((case_id))-原始模糊表述\",\n……"
+        selected: true
+        title: LLM 3
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1779358348737'
+      position:
+        x: 950.5875863060373
+        y: 455.1998353518484
+      positionAbsolute:
+        x: 950.5875863060373
+        y: 455.1998353518484
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "def main(completeness: str, coverage: str, clarity: str) -> dict:\n\
+          \    \"\"\"综合三个维度的评分，生成最终评审报告\"\"\"\n    completeness = parse_json(completeness)\n\
+          \    if not coverage:\n        coverage = {\n            \"coverage_score\"\
+          : 10,\n            \"covered_scenarios\": [],\n            \"uncovered_scenarios\"\
+          : []\n        }\n    else:\n        coverage = parse_json(coverage)\n  \
+          \  clarity = parse_json(clarity)\n\n    weights = {\n        'completeness':\
+          \ 0.35,\n        'coverage': 0.35,\n        'clarity': 0.30\n    }\n   \
+          \ \n    # 提取分数\n    c_score = completeness.get('completeness_score', 0)\n\
+          \    v_score = coverage.get('coverage_score', 0)\n    l_score = clarity.get('clarity_score',\
+          \ 0)\n    \n    total_score = (\n        c_score * weights['completeness']\
+          \ +\n        v_score * weights['coverage'] +\n        l_score * weights['clarity']\n\
+          \    )\n    \n    # 等级判定\n    if total_score >= 8.5:\n        grade = \"\
+          A\"\n        recommendation = \"可直接使用\"\n    elif total_score >= 7.0:\n\
+          \        grade = \"B\"\n        recommendation = \"需小幅修改后使用\"\n    elif\
+          \ total_score >= 6.0:\n        grade = \"C\"\n        recommendation = \"\
+          需要评审修改\"\n    else:\n        grade = \"D\"\n        recommendation = \"\
+          需要重写\"\n    \n    # 汇总所有问题\n    all_issues = []\n    \n    for item in completeness.get('missing_elements',\
+          \ []):\n        all_issues.append({\n            'type': 'completeness',\n\
+          \            'description': item.get('description', ''),\n            'severity':\
+          \ item.get('severity', 'medium')\n        })\n    \n    for item in coverage.get('uncovered_scenarios',\
+          \ []):\n        all_issues.append({\n            'type': 'coverage',\n \
+          \           'description': f\"未覆盖: {item.get('scenario', '')}\",\n     \
+          \       'severity': item.get('importance', 'medium'),\n            'suggestion':\
+          \ item.get('suggested_case', '')\n        })\n    \n    for item in clarity.get('vague_expressions',\
+          \ []):\n        all_issues.append({\n            'type': 'clarity',\n  \
+          \          'description': f\"模糊表述: {item.get('original', '')}\",\n     \
+          \       'severity': item.get('severity', 'medium'),\n            'suggestion':\
+          \ item.get('suggestion', '')\n        })\n    \n    result = {\n       \
+          \ 'total_score': round(total_score, 1),\n        'grade': grade,\n     \
+          \   'recommendation': recommendation,\n        'dimension_scores': {\n \
+          \           'completeness': c_score,\n            'coverage': v_score,\n\
+          \            'clarity': l_score\n        },\n        'weights': weights,\n\
+          \        'all_issues': all_issues,\n        'issue_count': len(all_issues),\n\
+          \        'critical_count': len([i for i in all_issues if i.get('severity')\
+          \ == 'high'])\n    } \n    return {\n        \"result\": result\n    }\n\
+          \ndef parse_json(text):\n    import re, json \n    obj_match = re.search(r'\\\
+          {.*\\}', text, re.DOTALL)\n    if obj_match:\n        try:\n           \
+          \ parsed = json.loads(obj_match.group())\n            if isinstance(parsed,\
+          \ dict):\n                return parsed\n        except json.JSONDecodeError:\n\
+          \            pass\n    return {}"
+        code_language: python3
+        outputs:
+          result:
+            children: null
+            type: object
+        selected: false
+        title: 代码执行
+        type: code
+        variables:
+        - value_selector:
+          - '1779355939455'
+          - text
+          value_type: string
+          variable: completeness
+        - value_selector:
+          - '1779356772735'
+          - text
+          value_type: string
+          variable: coverage
+        - value_selector:
+          - '1779358348737'
+          - text
+          value_type: string
+          variable: clarity
+      height: 52
+      id: '1779358840269'
+      position:
+        x: 1323.8153078610942
+        y: 308.17153960784157
+      positionAbsolute:
+        x: 1323.8153078610942
+        y: 308.17153960784157
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        outputs:
+        - value_selector:
+          - '1779358840269'
+          - result
+          value_type: string
+          variable: result
+        selected: false
+        title: 输出
+        type: end
+      height: 88
+      id: '1779359457286'
+      position:
+        x: 1625.8153078610942
+        y: 308.17153960784157
+      positionAbsolute:
+        x: 1625.8153078610942
+        y: 308.17153960784157
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -399.5112100023206
+      y: -59.54687499457191
+      zoom: 0.870447610093437
+  rag_pipeline_variables: []
